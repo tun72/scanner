@@ -74,7 +74,8 @@ const ScanDetailsSchema = z.discriminatedUnion('kind', [
 ]);
 
 export const BenefitsSummarySchema = z.string().trim().min(1).max(900).regex(/^[^\r\n\u2028\u2029]+$/);
-export const BenefitsDetailsSchema = z.array(BenefitsSummarySchema).min(1).max(3);
+export const MAX_BENEFIT_PARAGRAPHS = 6;
+export const BenefitsDetailsSchema = z.array(BenefitsSummarySchema).min(1).max(MAX_BENEFIT_PARAGRAPHS);
 
 /**
  * What the API returns for a judged scan.

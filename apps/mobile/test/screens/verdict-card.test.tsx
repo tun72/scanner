@@ -5,6 +5,8 @@ import { VerdictCard } from '../../src/history/verdict-card.tsx';
 import { NOTICE, verdict } from '../helpers.ts';
 
 const badgeColour = () => StyleSheet.flatten(screen.getByTestId('verdict-badge').props.style).color;
+const benefitsDetailsLabel = 'အာဟာရအကျိုးကျေးဇူး အသေးစိတ်';
+const openBenefitsDetails = () => fireEvent.press(screen.getByRole('button', { name: benefitsDetailsLabel }));
 
 describe('the verdict card', () => {
   it('shows separate saved benefits for each contribution below the caution verdict', async () => {
@@ -17,20 +19,23 @@ describe('the verdict card', () => {
       'Spicy noodle soup', 'သတိပြုရန်', 'ခန္ဓာကိုယ်အတွက် ဘာအကျိုးရှိလဲ',
     ]);
     expect(screen.getAllByText('ဓာတ်ပုံအရ ခန့်မှန်းချက်')).toHaveLength(1);
+    expect(screen.getByTestId('food-benefits-preview').props.children).toContain('ဒိန်ချဉ်');
+    await openBenefitsDetails();
     const paragraphs = screen.getAllByTestId('food-benefits-paragraph');
-    expect(paragraphs).toHaveLength(2);
+    expect(paragraphs).toHaveLength(3);
     const paragraph = paragraphs.map(item => item.props.children).join(' ');
     expect(paragraph).toContain('Spicy noodle soupထဲက ဒိန်ချဉ်မှာပါတဲ့ ကယ်လ်စီယမ်');
     expect(paragraph).toContain('အရိုးနဲ့ သွားတွေ ဖွဲ့စည်းဖို့');
     expect(paragraph).toContain('ကုလားပဲမှာပါတဲ့ အမျှင်ဓာတ်');
     expect(paragraph).toContain('အူလမ်းကြောင်းထဲမှာ ဝမ်းသွားရလွယ်စေ');
+    expect(paragraph).toContain('ကာဗိုဟိုက်ဒရိတ်');
     expect(screen.queryByText('ကယ်လ်စီယမ်')).toBeNull();
   });
 
   it('explains the benefits for an older noodle scan and hides the card when there is no evidence', async () => {
     const view = await render(<VerdictCard verdict={verdict({ foodName: 'အစပ်ခေါက်ဆွဲ', level: 'caution' })} />);
     expect(screen.getByText('သတိပြုရန်')).toBeTruthy();
-    expect(screen.getByTestId('food-benefits-paragraph').props.children).toContain('အစပ်ခေါက်ဆွဲမှာ ပါဝင်နိုင်တဲ့ ကာဗိုဟိုက်ဒရိတ်');
+    expect(screen.getByTestId('food-benefits-preview').props.children).toContain('အစပ်ခေါက်ဆွဲမှာ ပါဝင်နိုင်တဲ့ ကာဗိုဟိုက်ဒရိတ်');
     expect(screen.getByText('ဓာတ်ပုံအရ ခန့်မှန်းချက်')).toBeTruthy();
     expect(screen.queryByText('အာဟာရအချက်အလက် မလုံလောက်သေးပါ။')).toBeNull();
 
@@ -59,6 +64,7 @@ describe('the verdict card', () => {
     })} />);
 
     expect(screen.getByText('သတိပြုရန်')).toBeTruthy();
+    await openBenefitsDetails();
     const paragraphs = screen.getAllByTestId('food-benefits-paragraph');
     expect(paragraphs).toHaveLength(2);
     const paragraph = paragraphs.map(item => item.props.children).join(' ');
@@ -66,25 +72,35 @@ describe('the verdict card', () => {
     expect(paragraph).toContain('ဝက်သားပြားမှာပါတဲ့ ပရိုတင်း');
     expect(paragraph).toContain('အမိုင်နိုအက်ဆစ်');
     expect(paragraph).toContain('ဂလူးကို့စ်');
-    expect(screen.getAllByText('ဓာတ်ပုံအရ ခန့်မှန်းချက်')).toHaveLength(1);
   });
 
-  it('shows distinct paragraphs for a new result and preserves a previously saved summary', async () => {
+  it('opens and closes all detail paragraphs for the scanned food and preserves a previously saved summary', async () => {
     const ramen = 'ရာမင်ထဲက ဂျုံခေါက်ဆွဲမှာ ကာဗိုဟိုက်ဒရိတ် ပါပါတယ်။ ကြွက်သားတွေက အစာချေပြီး ရလာတဲ့ ဂလူးကို့စ်ကို စွမ်းအင်အဖြစ် သုံးပါတယ်။';
     const pork = 'ဝက်သားပြားရဲ့ ပရိုတင်းကို အစာချေပြီး ရလာတဲ့ အမိုင်နိုအက်ဆစ်တွေကို ခန္ဓာကိုယ်က တစ်ရှူးတွေ ပြုပြင်ဖို့ သုံးပါတယ်။';
+    const spinach = 'ဟင်းနုနွယ်ရွက်မှာပါတဲ့ အမျှင်ဓာတ်က ဝမ်းမှန်ဖို့ အထောက်အကူပြုပါတယ်။';
+    const tofu = 'တို့ဖူးက ပရိုတင်း ပါဝင်တဲ့ ပဲထွက်အစားအစာ ဖြစ်ပါတယ်။';
     const yogurt = 'ဒိန်ချဉ်မှာပါတဲ့ ကယ်လ်စီယမ်က အရိုးနဲ့ သွားတွေ သန်မာဖို့ အထောက်အကူပြုပါတယ်။';
+    const benefitsDetails = [ramen, pork, spinach, tofu];
     const view = await render(<VerdictCard verdict={verdict({
-      foodName: 'ရာမင်', level: 'caution', benefitsDetails: [ramen, pork],
+      foodName: 'ရာမင်', level: 'caution', benefitsDetails,
       nutrientHighlights: [{ nutrient: 'carbs', source: 'photo', ingredient: 'ဂျုံခေါက်ဆွဲ' }],
     })} />);
-    expect(screen.getAllByTestId('food-benefits-paragraph').map(item => item.props.children)).toEqual([ramen, pork]);
+    expect(screen.getByTestId('food-benefits-preview').props.children).toBe(ramen);
+    expect(screen.queryByText(pork)).toBeNull();
     expect(screen.getAllByText('ဓာတ်ပုံအရ ခန့်မှန်းချက်')).toHaveLength(1);
     expect(screen.getByText('သတိပြုရန်')).toBeTruthy();
     expect(screen.queryByText('ကာဗိုဟိုက်ဒရိတ်', { exact: true })).toBeNull();
+    await openBenefitsDetails();
+    expect(screen.getByRole('header', { name: benefitsDetailsLabel })).toBeTruthy();
+    expect(screen.getAllByTestId('food-benefits-paragraph').map(item => item.props.children)).toEqual(benefitsDetails);
+    await fireEvent.press(screen.getByRole('button', { name: 'ပြီးပါပြီ' }));
+    expect(screen.queryByText(pork)).toBeNull();
 
     await view.rerender(<VerdictCard verdict={verdict({ foodName: 'ဒိန်ချဉ်', benefitsSummary: yogurt })} />);
-    expect(screen.getByTestId('food-benefits-paragraph').props.children).toBe(yogurt);
+    expect(screen.getByTestId('food-benefits-preview').props.children).toBe(yogurt);
     expect(screen.queryByText(ramen)).toBeNull();
+    await openBenefitsDetails();
+    expect(screen.getByTestId('food-benefits-paragraph').props.children).toBe(yogurt);
   });
 
   it('labels a calorie range as estimated and distinguishes what is visible from possible ingredients', async () => {

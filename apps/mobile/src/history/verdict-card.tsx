@@ -27,7 +27,7 @@ function fallbackBenefitsParagraphs(verdict: VerdictResponse): string[] {
   const highlights = nutrientHighlightsFor(verdict);
   // Ingredient and recognized-food evidence are more useful here than a generic macro estimate.
   const selected = highlights.filter(highlight => highlight.source !== 'photo-estimate')
-    .sort((a, b) => Number(b.source === 'photo') - Number(a.source === 'photo')).slice(0, 2);
+    .sort((a, b) => Number(b.source === 'photo') - Number(a.source === 'photo'));
 
   return selected.map((highlight, index) => {
     const { name, role } = nutrientCopy[highlight.nutrient];
@@ -45,25 +45,12 @@ function fallbackBenefitsParagraphs(verdict: VerdictResponse): string[] {
   });
 }
 
-function FoodBenefits({ verdict }: { verdict: VerdictResponse }) {
+function benefitsParagraphs(verdict: VerdictResponse): string[] {
   const clearPhoto = verdict.source === 'photo' && verdict.level !== 'unsure'
     && (verdict.details?.kind !== 'photo' || verdict.details.confidence !== 'low');
   const details = clearPhoto ? verdict.benefitsDetails : undefined;
   const summary = clearPhoto ? verdict.benefitsSummary : undefined;
-  const paragraphs = details?.length ? details : summary ? [summary] : fallbackBenefitsParagraphs(verdict);
-  if (!paragraphs.length) return null;
-
-  return (
-    <GlassCard>
-      <Text style={shared.heading} accessibilityRole="header">ခန္ဓာကိုယ်အတွက် ဘာအကျိုးရှိလဲ</Text>
-      {paragraphs.map((paragraph, index) => (
-        <Text key={index} testID="food-benefits-paragraph" style={shared.body}>{paragraph}</Text>
-      ))}
-      <Text style={shared.muted}>
-        {verdict.source === 'photo' ? 'ဓာတ်ပုံအရ ခန့်မှန်းချက်' : 'ကုန်ပစ္စည်း အညွှန်းအရ · Open Food Facts'}
-      </Text>
-    </GlassCard>
-  );
+  return details?.length ? details : summary ? [summary] : fallbackBenefitsParagraphs(verdict);
 }
 
 export function VerdictCard({ verdict: savedVerdict, photo, note, onBack }: {
@@ -72,7 +59,7 @@ export function VerdictCard({ verdict: savedVerdict, photo, note, onBack }: {
   note?: string | undefined;
   onBack?: () => void;
 }) {
-  const [sheet, setSheet] = useState<'scan' | 'calories' | null>(null);
+  const [sheet, setSheet] = useState<'scan' | 'calories' | 'benefits' | null>(null);
   const [imageFailed, setImageFailed] = useState(false);
   const verdict = burmeseVerdict(savedVerdict);
   const motion = useMotionAllowed();
@@ -108,6 +95,9 @@ export function VerdictCard({ verdict: savedVerdict, photo, note, onBack }: {
   });
   const summary = advice ?? reasons[0]?.explanation ?? look.line;
   const info = () => setSheet('scan');
+  const benefits = benefitsParagraphs(verdict);
+  const benefitSource = verdict.source === 'photo' ? 'ဓာတ်ပုံအရ ခန့်မှန်းချက်' : 'ကုန်ပစ္စည်း အညွှန်းအရ · Open Food Facts';
+  const sheetTitle = sheet === 'benefits' ? 'အာဟာရအကျိုးကျေးဇူး အသေးစိတ်' : sheet === 'calories' ? 'ကယ်လိုရီ' : 'စားမယ်ဆိုရင်';
 
   return (
     <View style={{ width: '100%', maxWidth: 720, alignSelf: 'center' }}>
@@ -147,7 +137,16 @@ export function VerdictCard({ verdict: savedVerdict, photo, note, onBack }: {
           )}
         </GlassCard>
 
-        <FoodBenefits verdict={verdict} />
+        {benefits.length > 0 && (
+          <GlassCard>
+            <View style={styles.headingRow}>
+              <Text style={[shared.heading, styles.title]} accessibilityRole="header">ခန္ဓာကိုယ်အတွက် ဘာအကျိုးရှိလဲ</Text>
+              <GlassIcon label="အာဟာရအကျိုးကျေးဇူး အသေးစိတ်" glyph="ⓘ" onPress={() => setSheet('benefits')} />
+            </View>
+            <Text testID="food-benefits-preview" style={shared.body} numberOfLines={3}>{benefits[0]}</Text>
+            <Text style={shared.muted}>{benefitSource}</Text>
+          </GlassCard>
+        )}
         {serving && <Text style={shared.muted}>ပမာဏ · {serving}</Text>}
         {(product?.ingredientStatement || ingredients.length > 0) && (
           <GlassCard>
@@ -179,8 +178,18 @@ export function VerdictCard({ verdict: savedVerdict, photo, note, onBack }: {
       <Modal visible={sheet !== null} animationType={motion ? 'fade' : 'none'} presentationStyle="pageSheet" onRequestClose={() => setSheet(null)}>
         <SafeAreaView style={styles.sheet}>
           <ScrollView contentContainerStyle={shared.screen}>
-            <Text style={shared.title} accessibilityRole="header">{sheet === 'calories' ? 'ကယ်လိုရီ' : 'စားမယ်ဆိုရင်'}</Text>
-            {sheet === 'calories' ? <Text style={shared.body}>{estimated ? `ဓာတ်ပုံထဲရှိ ပမာဏအတွက် ${energy} ခန့် ရှိသည်။` : `${energy} ${reported?.quantity ?? ''} · Open Food Facts`}</Text> : (
+            <Text style={shared.title} accessibilityRole="header">{sheetTitle}</Text>
+            {sheet === 'calories' && <Text style={shared.body}>{estimated ? `ဓာတ်ပုံထဲရှိ ပမာဏအတွက် ${energy} ခန့် ရှိသည်။` : `${energy} ${reported?.quantity ?? ''} · Open Food Facts`}</Text>}
+            {sheet === 'benefits' && (
+              <GlassCard>
+                <Text style={shared.heading} accessibilityRole="header">{verdict.foodName}</Text>
+                {benefits.map((paragraph, index) => (
+                  <Text key={index} testID="food-benefits-paragraph" style={shared.body}>{paragraph}</Text>
+                ))}
+                <Text style={shared.muted}>{benefitSource}</Text>
+              </GlassCard>
+            )}
+            {sheet === 'scan' && (
               <>
                 {(advice || reasons.length === 0) && <GlassCard>
                   {advice && verdict.level !== 'unsure' && <Text style={shared.heading}>ဘယ်လို စားရင် ပိုအဆင်ပြေမလဲ</Text>}

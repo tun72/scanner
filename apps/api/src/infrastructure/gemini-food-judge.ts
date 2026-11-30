@@ -1,4 +1,4 @@
-import { CONDITION_LABELS, STOMACH_CHECK_CONDITIONS, type ConditionId, type ScanProfile } from '@food-scanner/contracts';
+import { CONDITION_LABELS, MAX_BENEFIT_PARAGRAPHS, STOMACH_CHECK_CONDITIONS, type ConditionId, type ScanProfile } from '@food-scanner/contracts';
 import { setTimeout as delay } from 'node:timers/promises';
 import sharp from 'sharp';
 import { z } from 'zod';
@@ -48,7 +48,7 @@ const foodFacts = z.object({
   photoDetails: photoDraft.nullable().optional(),
 });
 const photoFacts = foodFacts.extend({
-  benefitsDetails: z.array(z.string()).max(3).nullable().optional().catch(null),
+  benefitsDetails: z.array(z.string()).max(MAX_BENEFIT_PARAGRAPHS).nullable().optional().catch(null),
 });
 type FoodFacts = z.infer<typeof photoFacts>;
 
@@ -80,8 +80,8 @@ const instruction = [
 ].join('\n\n');
 
 const photoBenefitsInstruction = [
-  'For benefitsDetails, write two or three substantial plain-text paragraphs when supported, with each paragraph as its own array item of about two natural sentences. Start the first paragraph with the exact foodName. Each paragraph should focus on a different meaningful contribution of this food.',
-  'For a mixed dish, name the relevant clearly visible ingredient using its exact name from photoDetails in each paragraph. Explain which nutrient it typically supplies, how the body uses it, and what everyday function that supports. For a recognizable single food, explain distinct well-supported contributions of that food and name it in each paragraph. Give one paragraph if the evidence supports only one contribution.',
+  `For benefitsDetails, give one plain-text paragraph per distinct, well-supported contribution of the pictured food, up to ${MAX_BENEFIT_PARAGRAPHS} paragraphs. Let the evidence determine the number. Include additional paragraphs beyond two when there are more meaningful contributions, especially for mixed dishes. Each array item should have one or two natural sentences. Start the first paragraph with the exact foodName.`,
+  'For a mixed dish, name the relevant clearly visible ingredient using its exact name from photoDetails in each paragraph. Explain which nutrient it typically supplies, how the body uses it, and what everyday function that supports. For a recognizable single food, explain distinct well-supported contributions of that food and name it in each paragraph. For a single food, include more than one contribution only when they are meaningfully different.',
   'Choose the details for this specific food. Use only the recognized food or clearly visible ingredients. Do not repeat a sentence or restate a benefit across paragraphs. Omit headings, lists, trace or hidden ingredients, quantities, portion advice, weight or dieting language, and claims about preventing or treating illness. Return null for unclear images, non-food, or insufficient evidence.',
 ].join(' ');
 
