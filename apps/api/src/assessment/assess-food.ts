@@ -1,4 +1,4 @@
-import { burmeseVerdict, nutrientHighlightsFor, PhotoDetailsSchema, VerdictResponseSchema, type AssessmentError, type ScanRequest, type VerdictResponse } from '@food-scanner/contracts';
+import { BenefitsDetailsSchema, BenefitsSummarySchema, burmeseText, burmeseVerdict, nutrientHighlightsFor, PhotoDetailsSchema, VerdictResponseSchema, type AssessmentError, type ScanRequest, type VerdictResponse } from '@food-scanner/contracts';
 import { checkScanRequest } from './check-request.ts';
 import { aiUnavailable, productLookupUnavailable, productNotFound } from './errors.ts';
 import type { FoodJudge, JudgeFailure, JudgeResult, TokenUsage } from './food-judge.ts';
@@ -51,6 +51,38 @@ function toResponse(verdict: Verdict, source: VerdictResponse['source'], foodNam
   };
 }
 
+function supportedPhotoBenefits(
+  paragraphs: readonly string[], verdict: VerdictResponse, isBurmese: boolean,
+): string[] {
+  if (verdict.level === 'unsure' || verdict.details?.kind !== 'photo'
+    || burmeseText(verdict.foodName) === burmeseText('Unknown food')) return [];
+
+  const normalize = (value: string) => value.normalize('NFC').replace(/[\u200b\u2060]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const dish = normalize(verdict.foodName);
+  if (!dish) return [];
+  const ingredients = verdict.details.photo?.ingredients ?? [];
+  const visibleNames = ingredients.filter(item => item.evidence === 'seen').map(item => normalize(item.name)).filter(Boolean);
+  const uncertainNames = ingredients.filter(item => item.evidence === 'possible').map(item => normalize(item.name))
+    .filter(name => name && !dish.includes(name) && !visibleNames.some(visible => visible.includes(name)));
+  const knownDish = verdict.nutrientHighlights?.some(highlight => highlight.source === 'food-type');
+  const previousSentences = new Set<string>();
+  const accepted: string[] = [];
+
+  for (const text of paragraphs) {
+    if (isBurmese && !/[က-အ]/u.test(text)) continue;
+    const paragraph = normalize(text);
+    const namesDish = paragraph.includes(dish);
+    if ((!accepted.length && !namesDish) || uncertainNames.some(name => paragraph.includes(name))) continue;
+    if (!visibleNames.some(name => paragraph.includes(name)) && !(knownDish && namesDish)) continue;
+    const sentences = paragraph.split(isBurmese ? /[။!?]+/u : /[.!?]+(?:\s+|$)/u)
+      .map(sentence => sentence.trim()).filter(Boolean);
+    if (new Set(sentences).size !== sentences.length || sentences.some(sentence => previousSentences.has(sentence))) continue;
+    sentences.forEach(sentence => previousSentences.add(sentence));
+    accepted.push(text);
+  }
+  return accepted;
+}
+
 /**
  * Builds the "judge the food for this stomach" use case.
  *
@@ -98,11 +130,23 @@ export function createAssessFood({ judge, products, now, requireFoodOnlyPhoto = 
     }
     const highlights = nutrientHighlightsFor(candidate, product?.reportedNutrients);
     if (highlights.length) candidate.nutrientHighlights = highlights;
+    const isBurmese = check.request.locale.split('-')[0] === 'my';
+    if (scanKind === 'photo') {
+      const details = BenefitsDetailsSchema.safeParse(judged.draft.benefitsDetails).data;
+      const paragraphs = supportedPhotoBenefits(details ?? [], candidate, isBurmese);
+      if (paragraphs.length) {
+        candidate.benefitsDetails = paragraphs;
+      } else {
+        const summary = BenefitsSummarySchema.safeParse(judged.draft.benefitsSummary).data;
+        const [supported] = supportedPhotoBenefits(summary ? [summary] : [], candidate, isBurmese);
+        if (supported) candidate.benefitsSummary = supported;
+      }
+    }
 
     // The draft's shape is already checked, but its texts are not: an empty explanation or
     // trigger would give the user a reason they cannot read, so it counts as a bad reply.
     const response = VerdictResponseSchema.safeParse(candidate);
     if (!response.success) return { kind: 'unavailable', scanKind, error: aiUnavailable(), failure: 'invalid-reply', usage: judged.usage };
-    return { kind: 'verdict', scanKind, response: check.request.locale.split('-')[0] === 'my' ? burmeseVerdict(response.data) : response.data, usage: judged.usage };
+    return { kind: 'verdict', scanKind, response: isBurmese ? burmeseVerdict(response.data) : response.data, usage: judged.usage };
   };
 }

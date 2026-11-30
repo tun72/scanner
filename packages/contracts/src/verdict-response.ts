@@ -73,6 +73,10 @@ const ScanDetailsSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('product'), product: ProductDetailsSchema }),
 ]);
 
+export const BenefitsSummarySchema = z.string().trim().min(1).max(900).regex(/^[^\r\n\u2028\u2029]+$/);
+export const MAX_BENEFIT_PARAGRAPHS = 6;
+export const BenefitsDetailsSchema = z.array(BenefitsSummarySchema).min(1).max(MAX_BENEFIT_PARAGRAPHS);
+
 /**
  * What the API returns for a judged scan.
  * Unlike requests, responses tolerate unknown fields so an older app keeps working when the API adds one.
@@ -90,5 +94,7 @@ export const VerdictResponseSchema = z.object({
   assessedAt: z.iso.datetime(),
   details: ScanDetailsSchema.optional().catch(undefined),
   nutrientHighlights: NutrientHighlightsSchema.optional().catch(undefined),
+  benefitsSummary: BenefitsSummarySchema.optional().catch(undefined),
+  benefitsDetails: BenefitsDetailsSchema.optional().catch(undefined),
 });
 export type VerdictResponse = z.infer<typeof VerdictResponseSchema>;

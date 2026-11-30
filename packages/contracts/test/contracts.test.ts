@@ -70,6 +70,15 @@ describe('verdict response', () => {
     expect(VerdictResponseSchema.safeParse({ ...verdict, addedLater: 1 }).success).toBe(true);
   });
 
+  it('preserves a benefits paragraph in a saved verdict and drops malformed optional copy', () => {
+    const benefitsSummary = 'ကုလားပဲက ပရိုတင်းနဲ့ အမျှင်ဓာတ် ပေးပါတယ်။';
+    const saved = { id: photoScan.installId, photoState: 'ready', scannedAt: verdict.assessedAt, verdict };
+    expect(CloudScanSchema.parse({ ...saved, verdict: { ...verdict, benefitsSummary } }).verdict.benefitsSummary).toBe(benefitsSummary);
+    expect(CloudScanSchema.parse({ ...saved, verdict: { ...verdict, benefitsSummary: ['unexpected list'] } }).verdict.benefitsSummary).toBeUndefined();
+    const benefitsDetails = [benefitsSummary, 'ကုလားပဲထဲက အမျှင်ဓာတ်က ဝမ်းမှန်ဖို့ ကူညီပါတယ်။'];
+    expect(CloudScanSchema.parse({ ...saved, verdict: { ...verdict, benefitsDetails } }).verdict.benefitsDetails).toEqual(benefitsDetails);
+  });
+
   it.each([
     ['an unknown level', { ...verdict, level: 'maybe' }],
     ['a reason without an explanation', { ...verdict, reasons: [{ condition: 'Gastritis', severity: 'avoid', explanation: '' }] }],

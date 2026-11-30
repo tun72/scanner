@@ -41,6 +41,35 @@ describe('Gemini food-only mode', () => {
     expect(fetcher).toHaveBeenCalledOnce();
   });
 
+  it('publishes distinct Burmese benefits paragraphs about the photographed dish in one request', async () => {
+    const jpeg = await sharp({ create: { width: 32, height: 24, channels: 3, background: 'white' } }).jpeg().toBuffer();
+    const benefitsDetails = [
+      'ပဲဟင်းထဲက ကုလားပဲမှာ ပရိုတင်း ပါပါတယ်။ အစာချေပြီး ရလာတဲ့ အမိုင်နိုအက်ဆစ်တွေကို ခန္ဓာကိုယ်က ကြွက်သားနဲ့ တစ်ရှူးတွေ ပြုပြင်ဖို့ သုံးပါတယ်။',
+      'ကုလားပဲထဲက အမျှင်ဓာတ်ကလည်း အူလမ်းကြောင်းထဲမှာ ဝမ်းသွားရလွယ်စေပါတယ်။',
+      'ကုလားပဲမှာပါတဲ့ သံဓာတ်ကို ခန္ဓာကိုယ်က သွေးနီဥတွေမှာ အောက်ဆီဂျင် သယ်ပို့ပေးတဲ့ ဟီမိုဂလိုဘင် ဖွဲ့ဖို့ အသုံးပြုပါတယ်။',
+      'ဆန်လုံးညိုထမင်းက ကာဗိုဟိုက်ဒရိတ် ပေးပါတယ်။ အစာချေပြီး ရလာတဲ့ ဂလူးကို့စ်ကို ခန္ဓာကိုယ်က စွမ်းအင်အဖြစ် သုံးပါတယ်။',
+    ];
+    const repeated = benefitsDetails[1];
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response('STOP', {
+      foodName: 'ပဲဟင်း', features: [], benefitsDetails: [...benefitsDetails, repeated],
+      photoDetails: {
+        portionGrams: null, calories: null, protein: null, fat: null, carbs: null,
+        ingredients: [{ name: 'ကုလားပဲ', evidence: 'seen' }, { name: 'ဆန်လုံးညိုထမင်း', evidence: 'seen' }],
+      },
+    }));
+    const assess = createAssessFood({ judge: createGeminiFoodJudge({ apiKey: 'fixture', fetcher }), products: fakeProducts(), now: () => FIXED_NOW });
+
+    const result = await assess(photoScan({ locale: 'my-MM', photo: jpeg.toString('base64'), profile: { conditions: ['ibs'], notes: 'private notes' } }));
+    expect(result).toMatchObject({ kind: 'verdict', response: { foodName: 'ပဲဟင်း', benefitsDetails } });
+    expect(fetcher).toHaveBeenCalledOnce();
+    const body = String(fetcher.mock.calls[0]?.[1]?.body);
+    expect(JSON.parse(body).generationConfig.responseJsonSchema.properties.benefitsDetails).toMatchObject({ anyOf: [expect.objectContaining({ maxItems: 6 }), expect.objectContaining({ type: 'null' })] });
+    expect(JSON.parse(body).systemInstruction.parts[0].text).toContain('Include additional paragraphs beyond two');
+    expect(JSON.parse(body).systemInstruction.parts[0].text).toContain('Do not repeat a sentence');
+    expect(JSON.parse(body).systemInstruction.parts[0].text).toContain('natural Burmese');
+    expect(body).not.toContain('private notes');
+  });
+
   it('selects Gemini explicitly and requires its own key', () => {
     expect(loadConfig({ FOOD_SCAN_PROVIDER: 'gemini', GEMINI_API_KEY: 'fixture' })).toMatchObject({ geminiApiKey: 'fixture', geminiModel: 'gemini-3.5-flash-lite' });
     expect(loadConfig({ FOOD_SCAN_PROVIDER: 'gemini', GEMINI_API_KEY: 'fixture', GEMINI_MODEL: ' gemini-3.6-flash ' }).geminiModel).toBe('gemini-3.6-flash');
@@ -115,7 +144,7 @@ describe('Gemini food-only mode', () => {
   });
 
   it('requests Burmese food identification and localizes the result without sharing the profile', async () => {
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response());
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response('STOP', { benefitsSummary: 'နို့က ကယ်လ်စီယမ် ပေးပါတယ်။' }));
     const assess = createAssessFood({ judge: createGeminiFoodJudge({ apiKey: 'fixture', fetcher }), products: fakeProducts(), now: () => FIXED_NOW });
     const result = await assess({ ...barcodeScan(), locale: 'my-MM', profile: { conditions: ['lactose-intolerance'], notes: 'private test note' } });
     expect(result).toMatchObject({ kind: 'verdict', response: {
@@ -125,6 +154,8 @@ describe('Gemini food-only mode', () => {
     const body = String(fetcher.mock.calls[0]?.[1]?.body);
     expect(body).toContain('natural Burmese');
     expect(body).not.toContain('private test note');
+    expect(body).not.toContain('benefitsDetails');
+    expect(result.kind === 'verdict' && result.response.benefitsSummary).toBeUndefined();
   });
 
   it('sends public product facts and handles quota and safety errors without returning a verdict', async () => {

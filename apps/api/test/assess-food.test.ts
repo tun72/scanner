@@ -80,6 +80,29 @@ describe('judging a photo', () => {
     } });
   });
 
+  it.each([
+    ['unsupported claim', { benefitsSummary: 'အမဲသားက ပရိုတင်း ပေးပါတယ်။' }],
+    ['omitted dish name', { benefitsSummary: 'ကုလားပဲက အမျှင်ဓာတ် ပေးပါတယ်။' }],
+    ['possible ingredient', { benefitsSummary: 'ပဲဟင်းထဲက နွားနို့က ကယ်လ်စီယမ် ပေးပါတယ်။' }],
+    ['visible and possible ingredients together', { benefitsSummary: 'ပဲဟင်းထဲက ကုလားပဲက အမျှင်ဓာတ်ပေးပါတယ်။ နွားနို့က ကယ်လ်စီယမ် ပေးပါတယ်။' }],
+    ['repeated sentence', { benefitsSummary: 'ပဲဟင်းထဲက ကုလားပဲက ပရိုတင်း ပေးပါတယ်။ ပဲဟင်းထဲက ကုလားပဲက ပရိုတင်း ပေးပါတယ်။' }],
+    ['other language', { benefitsSummary: 'Chickpeas give the body protein.' }],
+    ['empty summary', { benefitsSummary: '   ' }],
+    ['overlong summary', { benefitsSummary: 'ကုလားပဲ'.repeat(200) }],
+    ['multiple paragraphs', { benefitsSummary: 'ကုလားပဲက ပရိုတင်း ပေးပါတယ်။\n\n အမျှင်လည်း ပါပါတယ်။' }],
+    ['low confidence', { confidence: 'low' }],
+    ['non-food', { isFood: false }],
+  ] as const)('drops the benefits paragraph for %s while keeping a verdict', async (_name, overrides) => {
+    const judge = judgeReturning({
+      foodName: 'ပဲဟင်း', benefitsSummary: 'ပဲဟင်းထဲက ကုလားပဲက ပရိုတင်းနဲ့ အမျှင်ဓာတ် ပေးပါတယ်။',
+      photoDetails: photoWith([seen('ကုလားပဲ'), { name: 'နွားနို့', evidence: 'possible' }]),
+      ...overrides,
+    });
+    const result = await assessWith(judge)(photoScan({ locale: 'my-MM' }));
+    expect(result.kind).toBe('verdict');
+    expect(result.kind === 'verdict' && result.response.benefitsSummary).toBeUndefined();
+  });
+
   it('TC7 keeps at most three unique nutrients with minerals first', async () => {
     const judge = judgeReturning({ photoDetails: photoWith([
       seen('Egg'), seen('Orange'), seen('Bananas'), seen('အာလူး'), seen('chickpeas'), seen('nonsense'), seen('Yogurt'),
