@@ -79,7 +79,12 @@ const instruction = [
   'For suggestion give a practical next step for this dish, such as ordering chilli oil on the side or asking whether the broth has lime. If helpful, name one familiar alternative. Explain uncertainty with a specific question to ask or a label ingredient to look for. Keep this action distinct from feature explanations. Do not guarantee that a dish is safe. Use null for unclear or non-food inputs, or when there is no useful suggestion.',
 ].join('\n\n');
 
-const photoBenefitsInstruction = 'For benefitsSummary, write one short paragraph of two or three natural sentences about what this particular dish contributes to the body. Use the exact name of at least one clearly visible ingredient from photoDetails, or the foodName for a recognizable single food. Connect one or two meaningful nutrients to their ordinary roles in the body and make the wording specific to the dish. Skip trace ingredients, generic lists of macros, numbers, portion advice, weight or dieting language, and claims about preventing or treating illness. Use cautious language when needed. Return null if the image is unclear, is not food, or lacks evidence for a useful benefit.';
+const photoBenefitsInstruction = [
+  'For benefitsSummary, write one plain-text paragraph of three or four natural sentences, aiming for 400–750 characters when the evidence supports that much detail. Open by naming the dish with the exact value returned in foodName. For a mixed dish, use the exact names from photoDetails of the one or two clearly visible ingredients that make its most meaningful contributions.',
+  'Connect each chosen ingredient to a nutrient it typically supplies and explain a distinct everyday body function that nutrient supports. Add a brief, understandable explanation of how it helps, such as what the body does with the nutrient. For a recognizable single food, describe its most relevant contribution in more depth instead of forcing a second nutrient.',
+  'Choose and order the details to fit this specific food. Do not repeat a sentence or restate the same benefit. Avoid stock openings or closing lines, generic lists of macros, and filler. Use only the clearly recognized food or visible ingredients. Skip trace ingredients, hidden or uncertain ingredients, quantities, portion advice, weight or dieting language, and claims about preventing or treating illness.',
+  'If only one benefit is supported, a shorter paragraph is fine. Return null when the image is unclear, is not food, or lacks evidence for a useful benefit.',
+].join(' ');
 
 function draftFor(facts: FoodFacts, profile: ScanProfile, isPhoto: boolean): VerdictDraft {
   const concerns: Concern[] = [];

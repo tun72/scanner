@@ -82,16 +82,19 @@ describe('judging a photo', () => {
 
   it.each([
     ['unsupported claim', { benefitsSummary: 'အမဲသားက ပရိုတင်း ပေးပါတယ်။' }],
-    ['possible ingredient', { benefitsSummary: 'နွားနို့က ကယ်လ်စီယမ် ပေးပါတယ်။' }],
+    ['omitted dish name', { benefitsSummary: 'ကုလားပဲက အမျှင်ဓာတ် ပေးပါတယ်။' }],
+    ['possible ingredient', { benefitsSummary: 'ပဲဟင်းထဲက နွားနို့က ကယ်လ်စီယမ် ပေးပါတယ်။' }],
+    ['visible and possible ingredients together', { benefitsSummary: 'ပဲဟင်းထဲက ကုလားပဲက အမျှင်ဓာတ်ပေးပါတယ်။ နွားနို့က ကယ်လ်စီယမ် ပေးပါတယ်။' }],
+    ['repeated sentence', { benefitsSummary: 'ပဲဟင်းထဲက ကုလားပဲက ပရိုတင်း ပေးပါတယ်။ ပဲဟင်းထဲက ကုလားပဲက ပရိုတင်း ပေးပါတယ်။' }],
     ['other language', { benefitsSummary: 'Chickpeas give the body protein.' }],
     ['empty summary', { benefitsSummary: '   ' }],
-    ['overlong summary', { benefitsSummary: 'ကုလားပဲ'.repeat(150) }],
+    ['overlong summary', { benefitsSummary: 'ကုလားပဲ'.repeat(200) }],
     ['multiple paragraphs', { benefitsSummary: 'ကုလားပဲက ပရိုတင်း ပေးပါတယ်။\n\n အမျှင်လည်း ပါပါတယ်။' }],
     ['low confidence', { confidence: 'low' }],
     ['non-food', { isFood: false }],
   ] as const)('drops the benefits paragraph for %s while keeping a verdict', async (_name, overrides) => {
     const judge = judgeReturning({
-      foodName: 'ပဲဟင်း', benefitsSummary: 'ကုလားပဲက ပရိုတင်းနဲ့ အမျှင်ဓာတ် ပေးပါတယ်။',
+      foodName: 'ပဲဟင်း', benefitsSummary: 'ပဲဟင်းထဲက ကုလားပဲက ပရိုတင်းနဲ့ အမျှင်ဓာတ် ပေးပါတယ်။',
       photoDetails: photoWith([seen('ကုလားပဲ'), { name: 'နွားနို့', evidence: 'possible' }]),
       ...overrides,
     });

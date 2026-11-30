@@ -58,14 +58,26 @@ function supportedPhotoBenefits(summary: unknown, verdict: VerdictResponse, isBu
     || (isBurmese && !/[က-အ]/u.test(text))) return undefined;
 
   const normalize = (value: string) => value.normalize('NFC').replace(/[\u200b\u2060]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const dish = normalize(verdict.foodName);
   const paragraph = normalize(text);
-  const visibleNames = verdict.details.photo?.ingredients?.filter(item => item.evidence === 'seen').map(item => item.name) ?? [];
-  const mentionsVisibleFood = visibleNames.some(name => {
-    const ingredient = normalize(name);
-    return ingredient.length > 0 && paragraph.includes(ingredient);
+  if (!dish || !paragraph.includes(dish)) return undefined;
+
+  const sentences = paragraph.split(isBurmese ? /[။!?]+/u : /[.!?]+(?:\s+|$)/u)
+    .map(sentence => sentence.trim()).filter(Boolean);
+  if (new Set(sentences).size !== sentences.length) return undefined;
+
+  const ingredients = verdict.details.photo?.ingredients ?? [];
+  const visibleNames = ingredients.filter(item => item.evidence === 'seen').map(item => normalize(item.name)).filter(Boolean);
+  const mentionsPossibleFood = ingredients.some(item => {
+    if (item.evidence !== 'possible') return false;
+    const name = normalize(item.name);
+    // A less specific possible label can be part of the recognized dish or a visible ingredient.
+    return name && paragraph.includes(name) && !dish.includes(name) && !visibleNames.some(visible => visible.includes(name));
   });
+  if (mentionsPossibleFood) return undefined;
+
   const knownDish = verdict.nutrientHighlights?.some(highlight => highlight.source === 'food-type');
-  return mentionsVisibleFood || (knownDish && paragraph.includes(normalize(verdict.foodName))) ? text : undefined;
+  return visibleNames.some(name => paragraph.includes(name)) || knownDish ? text : undefined;
 }
 
 /**

@@ -13,20 +13,21 @@ const rangeText = ({ min, max }: Range, unit: string) => `${number(min)}${min ==
 const reasonPriority = (reason: VerdictReason) => 2 * Number(reason.severity === 'avoid') + Number(reason.foodEvidence?.certainty === 'observed');
 
 const nutrientCopy: Record<NutrientId, { name: string; role: string }> = {
-  calcium: { name: 'ကယ်လ်စီယမ်', role: 'အရိုးနဲ့ သွားတွေ သန်မာဖို့ ကူညီပေးပါတယ်။' },
-  iron: { name: 'သံဓာတ်', role: 'သွေးက အောက်ဆီဂျင် သယ်ပို့ရာမှာ ကူညီပေးပါတယ်။' },
+  calcium: { name: 'ကယ်လ်စီယမ်', role: 'အရိုးနဲ့ သွားတွေ ဖွဲ့စည်းဖို့ လိုအပ်တဲ့ သတ္တုဓာတ်ဖြစ်ပြီး ကြွက်သားတွေ ကျုံ့ဆန့်ရာမှာလည်း ပါဝင်ပါတယ်။' },
+  iron: { name: 'သံဓာတ်', role: 'သွေးနီဥထဲက ဟီမိုဂလိုဘင် ဖွဲ့စည်းဖို့ လိုပါတယ်။ ဒီပရိုတင်းက အဆုတ်ကနေ ကိုယ်ခန္ဓာအနှံ့ အောက်ဆီဂျင် သယ်ပို့ပေးပါတယ်။' },
   potassium: { name: 'ပိုတက်စီယမ်', role: 'အာရုံကြောနဲ့ ကြွက်သားတွေ အလုပ်လုပ်ဖို့ ကူညီပေးပါတယ်။' },
   'vitamin-c': { name: 'ဗီတာမင် စီ', role: 'အရေပြားနဲ့ တစ်ရှူးတွေအတွက် လိုအပ်တဲ့ ကော်လာဂျင် ဖွဲ့စည်းဖို့ ကူညီပေးပါတယ်။' },
-  protein: { name: 'ပရိုတင်း', role: 'ကြွက်သားနဲ့ တစ်ရှူးတွေ တည်ဆောက်ပြီး ပြုပြင်ဖို့ ကူညီပေးပါတယ်။' },
-  fiber: { name: 'အမျှင်ဓာတ်', role: 'ဝမ်းမှန်ဖို့ ကူညီပေးပါတယ်။' },
-  carbs: { name: 'ကာဗိုဟိုက်ဒရိတ်', role: 'ခန္ဓာကိုယ် လှုပ်ရှားဖို့နဲ့ ဦးနှောက် အလုပ်လုပ်ဖို့ စွမ်းအင် ပေးပါတယ်။' },
+  protein: { name: 'ပရိုတင်း', role: 'အစာချေပြီးတဲ့အခါ အမိုင်နိုအက်ဆစ်တွေ ရစေပါတယ်။ ခန္ဓာကိုယ်က အဲဒီအမိုင်နိုအက်ဆစ်တွေကို ကြွက်သားနဲ့ တစ်ရှူးတွေ တည်ဆောက်ဖို့၊ ပြုပြင်ဖို့ သုံးပါတယ်။' },
+  fiber: { name: 'အမျှင်ဓာတ်', role: 'အူလမ်းကြောင်းထဲမှာ ဝမ်းသွားရလွယ်စေပြီး ဝမ်းမှန်ဖို့ အထောက်အကူပြုပါတယ်။' },
+  carbs: { name: 'ကာဗိုဟိုက်ဒရိတ်', role: 'အစာချေတဲ့အခါ အများစုက ဂလူးကို့စ်အဖြစ် ပြောင်းသွားပါတယ်။ ကြွက်သားနဲ့ ဦးနှောက်က အဲဒီဂလူးကို့စ်ကို နေ့စဉ် အလုပ်လုပ်ဖို့ စွမ်းအင်အဖြစ် သုံးပါတယ်။' },
   fat: { name: 'အဆီ', role: 'ဗီတာမင်အချို့ကို ခန္ဓာကိုယ်က စုပ်ယူနိုင်ဖို့ ကူညီပေးပါတယ်။' },
 };
 
 function fallbackBenefitsParagraph(verdict: VerdictResponse): string {
   const highlights = nutrientHighlightsFor(verdict);
-  const visible = highlights.filter(highlight => highlight.source === 'photo');
-  const selected = [...visible, ...highlights.filter(highlight => highlight.source !== 'photo')].slice(0, 2);
+  // Ingredient and recognized-food evidence are more useful here than a generic macro estimate.
+  const selected = highlights.filter(highlight => highlight.source !== 'photo-estimate')
+    .sort((a, b) => Number(b.source === 'photo') - Number(a.source === 'photo')).slice(0, 2);
 
   return selected.map((highlight, index) => {
     const { name, role } = nutrientCopy[highlight.nutrient];
@@ -34,8 +35,12 @@ function fallbackBenefitsParagraph(verdict: VerdictResponse): string {
     const sameIngredient = index > 0 && first?.source === 'photo' && highlight.source === 'photo'
       && first.ingredient === highlight.ingredient;
     let context = '';
-    if (highlight.source === 'photo' && !sameIngredient) context = `${highlight.ingredient}မှာပါတဲ့ `;
-    else if (index === 0) context = `${verdict.foodName}မှာ ပါဝင်နိုင်တဲ့ `;
+    if (highlight.source === 'photo' && !sameIngredient) {
+      const dish = index === 0 && verdict.foodName !== highlight.ingredient ? `${verdict.foodName}ထဲက ` : '';
+      context = `${dish}${highlight.ingredient}မှာပါတဲ့ `;
+    } else if (index === 0) {
+      context = `${verdict.foodName}မှာ ${highlight.source === 'open-food-facts' ? 'ပါဝင်တဲ့' : 'ပါဝင်နိုင်တဲ့'} `;
+    }
     return `${context}${name}က${index === 0 ? '' : 'လည်း'} ${role}`;
   }).join(' ');
 }

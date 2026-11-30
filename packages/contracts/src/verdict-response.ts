@@ -73,7 +73,7 @@ const ScanDetailsSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('product'), product: ProductDetailsSchema }),
 ]);
 
-export const BenefitsSummarySchema = z.string().trim().min(1).max(650).regex(/^[^\r\n\u2028\u2029]+$/);
+export const BenefitsSummarySchema = z.string().trim().min(1).max(900).regex(/^[^\r\n\u2028\u2029]+$/);
 
 /**
  * What the API returns for a judged scan.

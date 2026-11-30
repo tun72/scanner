@@ -41,9 +41,12 @@ describe('Gemini food-only mode', () => {
     expect(fetcher).toHaveBeenCalledOnce();
   });
 
-  it('publishes a short Burmese paragraph anchored to the photographed dish and asks for it once', async () => {
+  it('publishes a detailed Burmese paragraph about the photographed dish in one request', async () => {
     const jpeg = await sharp({ create: { width: 32, height: 24, channels: 3, background: 'white' } }).jpeg().toBuffer();
-    const benefitsSummary = 'ပဲဟင်းထဲမှာ မြင်ရတဲ့ ကုလားပဲက ပရိုတင်းနဲ့ အမျှင်ဓာတ် ပေးပါတယ်။ ပရိုတင်းက တစ်ရှူးတွေ ပြုပြင်ဖို့ ကူညီပြီး အမျှင်ဓာတ်က ဝမ်းမှန်ဖို့ ကူညီပါတယ်။';
+    const benefitsSummary = 'ပဲဟင်းထဲမှာ မြင်ရတဲ့ ကုလားပဲက ပရိုတင်းနဲ့ အမျှင်ဓာတ် ပေးပါတယ်။'
+      + ' ကုလားပဲရဲ့ ပရိုတင်းကို အစာချေတဲ့အခါ အမိုင်နိုအက်ဆစ်တွေ ရလာပါတယ်။'
+      + ' ခန္ဓာကိုယ်က အဲဒီအမိုင်နိုအက်ဆစ်တွေကို အသုံးပြုပြီး ကြွက်သားနဲ့ တစ်ရှူးတွေကို တည်ဆောက်၊ ပြုပြင်ပါတယ်။'
+      + ' ကုလားပဲထဲမှာပါတဲ့ အမျှင်ဓာတ်ကလည်း အူလမ်းကြောင်းထဲမှာ ဝမ်းသွားရလွယ်စေပါတယ်။';
     const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response('STOP', {
       foodName: 'ပဲဟင်း', features: [], benefitsSummary,
       photoDetails: {
@@ -58,6 +61,8 @@ describe('Gemini food-only mode', () => {
     expect(fetcher).toHaveBeenCalledOnce();
     const body = String(fetcher.mock.calls[0]?.[1]?.body);
     expect(JSON.parse(body).generationConfig.responseJsonSchema.properties).toHaveProperty('benefitsSummary');
+    expect(JSON.parse(body).systemInstruction.parts[0].text).toContain('three or four natural sentences');
+    expect(JSON.parse(body).systemInstruction.parts[0].text).toContain('Do not repeat a sentence');
     expect(JSON.parse(body).systemInstruction.parts[0].text).toContain('natural Burmese');
     expect(body).not.toContain('private notes');
   });
