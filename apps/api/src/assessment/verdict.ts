@@ -23,6 +23,7 @@ export interface VerdictDraft {
   tip: string | null;
   retakeHint: string | null;
   photoDetails?: PhotoDraft | null | undefined;
+  benefitsSummary?: string | null | undefined;
 }
 
 const draftRange = z.object({ min: z.number(), max: z.number() });

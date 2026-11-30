@@ -1,4 +1,4 @@
-import { burmeseText, burmeseVerdict, nutrientHighlightsFor, type NutrientHighlight, type NutrientId, type VerdictReason, type VerdictResponse } from '@food-scanner/contracts';
+import { burmeseText, burmeseVerdict, nutrientHighlightsFor, type NutrientId, type VerdictReason, type VerdictResponse } from '@food-scanner/contracts';
 import { useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -23,32 +23,37 @@ const nutrientCopy: Record<NutrientId, { name: string; role: string }> = {
   fat: { name: 'အဆီ', role: 'ဗီတာမင်အချို့ကို ခန္ဓာကိုယ်က စုပ်ယူနိုင်ဖို့ ကူညီပေးပါတယ်။' },
 };
 
-const highlightEvidence: Record<NutrientHighlight['source'], string> = {
-  photo: 'ပုံထဲမှာ တွေ့ရတဲ့ အစားအစာအရ',
-  'photo-estimate': 'ဓာတ်ပုံအရ ခန့်မှန်းချက်',
-  'food-type': 'အစားအစာ အမျိုးအစားအရ ခန့်မှန်းချက်',
-  'open-food-facts': 'ကုန်ပစ္စည်း အညွှန်းအရ · Open Food Facts',
-};
-
-function NutrientHighlights({ verdict }: { verdict: VerdictResponse }) {
+function fallbackBenefitsParagraph(verdict: VerdictResponse): string {
   const highlights = nutrientHighlightsFor(verdict);
-  if (highlights.length === 0) return null;
+  const visible = highlights.filter(highlight => highlight.source === 'photo');
+  const selected = [...visible, ...highlights.filter(highlight => highlight.source !== 'photo')].slice(0, 2);
+
+  return selected.map((highlight, index) => {
+    const { name, role } = nutrientCopy[highlight.nutrient];
+    const first = selected[0];
+    const sameIngredient = index > 0 && first?.source === 'photo' && highlight.source === 'photo'
+      && first.ingredient === highlight.ingredient;
+    let context = '';
+    if (highlight.source === 'photo' && !sameIngredient) context = `${highlight.ingredient}မှာပါတဲ့ `;
+    else if (index === 0) context = `${verdict.foodName}မှာ ပါဝင်နိုင်တဲ့ `;
+    return `${context}${name}က${index === 0 ? '' : 'လည်း'} ${role}`;
+  }).join(' ');
+}
+
+function FoodBenefits({ verdict }: { verdict: VerdictResponse }) {
+  const clearPhoto = verdict.source === 'photo' && verdict.level !== 'unsure'
+    && (verdict.details?.kind !== 'photo' || verdict.details.confidence !== 'low');
+  const summary = clearPhoto ? verdict.benefitsSummary : undefined;
+  const paragraph = summary ?? fallbackBenefitsParagraph(verdict);
+  if (!paragraph) return null;
 
   return (
     <GlassCard>
       <Text style={shared.heading} accessibilityRole="header">ခန္ဓာကိုယ်အတွက် ဘာအကျိုးရှိလဲ</Text>
-      {highlights.map(highlight => {
-        const { name, role } = nutrientCopy[highlight.nutrient];
-        return (
-          <View key={highlight.nutrient} style={styles.reason}>
-            <Text style={styles.amount}>{name}</Text>
-            {highlight.source === 'photo'
-              ? <Text style={shared.body}>{highlight.ingredient}မှာပါတဲ့ {name}က {role}</Text>
-              : <Text style={shared.body}>{role}</Text>}
-            <Text style={shared.muted}>{highlightEvidence[highlight.source]}</Text>
-          </View>
-        );
-      })}
+      <Text testID="food-benefits-paragraph" style={shared.body}>{paragraph}</Text>
+      <Text style={shared.muted}>
+        {verdict.source === 'photo' ? 'ဓာတ်ပုံအရ ခန့်မှန်းချက်' : 'ကုန်ပစ္စည်း အညွှန်းအရ · Open Food Facts'}
+      </Text>
     </GlassCard>
   );
 }
@@ -134,7 +139,7 @@ export function VerdictCard({ verdict: savedVerdict, photo, note, onBack }: {
           )}
         </GlassCard>
 
-        <NutrientHighlights verdict={verdict} />
+        <FoodBenefits verdict={verdict} />
         {serving && <Text style={shared.muted}>ပမာဏ · {serving}</Text>}
         {(product?.ingredientStatement || ingredients.length > 0) && (
           <GlassCard>

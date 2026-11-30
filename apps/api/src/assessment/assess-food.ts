@@ -1,4 +1,4 @@
-import { burmeseVerdict, nutrientHighlightsFor, PhotoDetailsSchema, VerdictResponseSchema, type AssessmentError, type ScanRequest, type VerdictResponse } from '@food-scanner/contracts';
+import { BenefitsSummarySchema, burmeseText, burmeseVerdict, nutrientHighlightsFor, PhotoDetailsSchema, VerdictResponseSchema, type AssessmentError, type ScanRequest, type VerdictResponse } from '@food-scanner/contracts';
 import { checkScanRequest } from './check-request.ts';
 import { aiUnavailable, productLookupUnavailable, productNotFound } from './errors.ts';
 import type { FoodJudge, JudgeFailure, JudgeResult, TokenUsage } from './food-judge.ts';
@@ -51,6 +51,23 @@ function toResponse(verdict: Verdict, source: VerdictResponse['source'], foodNam
   };
 }
 
+function supportedPhotoBenefits(summary: unknown, verdict: VerdictResponse, isBurmese: boolean): string | undefined {
+  const text = BenefitsSummarySchema.safeParse(summary).data;
+  if (!text || verdict.level === 'unsure' || verdict.details?.kind !== 'photo'
+    || burmeseText(verdict.foodName) === burmeseText('Unknown food')
+    || (isBurmese && !/[က-အ]/u.test(text))) return undefined;
+
+  const normalize = (value: string) => value.normalize('NFC').replace(/[\u200b\u2060]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const paragraph = normalize(text);
+  const visibleNames = verdict.details.photo?.ingredients?.filter(item => item.evidence === 'seen').map(item => item.name) ?? [];
+  const mentionsVisibleFood = visibleNames.some(name => {
+    const ingredient = normalize(name);
+    return ingredient.length > 0 && paragraph.includes(ingredient);
+  });
+  const knownDish = verdict.nutrientHighlights?.some(highlight => highlight.source === 'food-type');
+  return mentionsVisibleFood || (knownDish && paragraph.includes(normalize(verdict.foodName))) ? text : undefined;
+}
+
 /**
  * Builds the "judge the food for this stomach" use case.
  *
@@ -98,11 +115,16 @@ export function createAssessFood({ judge, products, now, requireFoodOnlyPhoto = 
     }
     const highlights = nutrientHighlightsFor(candidate, product?.reportedNutrients);
     if (highlights.length) candidate.nutrientHighlights = highlights;
+    const isBurmese = check.request.locale.split('-')[0] === 'my';
+    if (scanKind === 'photo') {
+      const summary = supportedPhotoBenefits(judged.draft.benefitsSummary, candidate, isBurmese);
+      if (summary) candidate.benefitsSummary = summary;
+    }
 
     // The draft's shape is already checked, but its texts are not: an empty explanation or
     // trigger would give the user a reason they cannot read, so it counts as a bad reply.
     const response = VerdictResponseSchema.safeParse(candidate);
     if (!response.success) return { kind: 'unavailable', scanKind, error: aiUnavailable(), failure: 'invalid-reply', usage: judged.usage };
-    return { kind: 'verdict', scanKind, response: check.request.locale.split('-')[0] === 'my' ? burmeseVerdict(response.data) : response.data, usage: judged.usage };
+    return { kind: 'verdict', scanKind, response: isBurmese ? burmeseVerdict(response.data) : response.data, usage: judged.usage };
   };
 }
