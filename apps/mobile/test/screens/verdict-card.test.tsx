@@ -14,9 +14,9 @@ describe('the verdict card', () => {
     ] })} />);
 
     expect(screen.getAllByRole('header').map(heading => heading.props.children)).toEqual([
-      'Spicy noodle soup', 'သတိပြုရန်', 'ခန္ဓာကိုယ်အတွက် အာဟာရ',
+      'Spicy noodle soup', 'သတိပြုရန်', 'ခန္ဓာကိုယ်အတွက် ဘာအကျိုးရှိလဲ',
     ]);
-    expect(screen.getByText('ဓာတ်ပုံအရ ခန့်မှန်းချက်')).toBeTruthy();
+    expect(screen.getAllByText('ပုံထဲမှာ တွေ့ရတဲ့ အစားအစာအရ')).toHaveLength(2);
     expect(screen.getByText('ကယ်လ်စီယမ်')).toBeTruthy();
     expect(screen.getByText('အရိုးနဲ့ သွားတွေ သန်မာဖို့ ကူညီပေးပါတယ်။')).toBeTruthy();
     expect(screen.getByText('ဒိန်ချဉ်')).toBeTruthy();
@@ -25,13 +25,22 @@ describe('the verdict card', () => {
     expect(screen.getByText('ကုလားပဲ')).toBeTruthy();
   });
 
-  it('TC6 shows a brief unavailable message for recognized food and hides nutrition for unclear photos', async () => {
-    const view = await render(<VerdictCard verdict={verdict()} />);
-    expect(screen.getByText('အာဟာရအချက်အလက် မလုံလောက်သေးပါ။')).toBeTruthy();
-    await view.rerender(<VerdictCard verdict={verdict({ level: 'unsure' })} />);
-    expect(screen.queryByText('ခန္ဓာကိုယ်အတွက် အာဟာရ')).toBeNull();
-    await view.rerender(<VerdictCard verdict={verdict({ foodName: 'Unknown food' })} />);
-    expect(screen.queryByText('ခန္ဓာကိုယ်အတွက် အာဟာရ')).toBeNull();
+  it('explains the benefits for an older noodle scan and hides the card when there is no evidence', async () => {
+    const view = await render(<VerdictCard verdict={verdict({ foodName: 'အစပ်ခေါက်ဆွဲ', level: 'caution' })} />);
+    expect(screen.getByText('သတိပြုရန်')).toBeTruthy();
+    expect(screen.getByText('ခန္ဓာကိုယ် လှုပ်ရှားဖို့နဲ့ ဦးနှောက် အလုပ်လုပ်ဖို့ စွမ်းအင် ပေးပါတယ်။')).toBeTruthy();
+    expect(screen.getByText('အစားအစာ အမျိုးအစားအရ ခန့်မှန်းချက်')).toBeTruthy();
+    expect(screen.queryByText('အာဟာရအချက်အလက် မလုံလောက်သေးပါ။')).toBeNull();
+
+    for (const saved of [
+      verdict({ level: 'unsure' }),
+      verdict({ foodName: 'Unknown food' }),
+      verdict({ foodName: 'Konjac noodles' }),
+      verdict({ source: 'product', foodName: 'Noodles', details: { kind: 'product', product: { ingredients: ['Noodles'] } } }),
+    ]) {
+      await view.rerender(<VerdictCard verdict={saved} />);
+      expect(screen.queryByText('ခန္ဓာကိုယ်အတွက် ဘာအကျိုးရှိလဲ')).toBeNull();
+    }
   });
 
   it('labels a calorie range as estimated and distinguishes what is visible from possible ingredients', async () => {

@@ -80,7 +80,7 @@ function nutritionBasis(product: ReplyProduct) {
 }
 
 const OFF_NUTRIENT_KEYS = {
-  calcium: 'calcium', iron: 'iron', potassium: 'potassium', 'vitamin-c': 'vitamin-c', protein: 'proteins', fiber: 'fiber',
+  calcium: 'calcium', iron: 'iron', potassium: 'potassium', 'vitamin-c': 'vitamin-c', protein: 'proteins', fiber: 'fiber', carbs: 'carbohydrates', fat: 'fat',
 } as const satisfies Record<NutrientId, string>;
 
 function reportedNutrients(product: ReplyProduct): NutrientId[] {

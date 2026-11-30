@@ -1,0 +1,72 @@
+import { burmeseText } from './burmese.ts';
+import { MAX_NUTRIENT_HIGHLIGHTS, NUTRIENT_IDS, type NutrientHighlight, type NutrientId, type VerdictResponse } from './verdict-response.ts';
+
+const normalize = (name: string) => name.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ');
+
+// Exact aliases avoid treating flavored broths and substitute ingredients as the foods in their names.
+const ingredientSources: { names: string[]; nutrients: NutrientId[] }[] = [
+  { names: ['milk', 'cow’s milk', "cow's milk", 'နွားနို့', 'နို့'], nutrients: ['calcium', 'protein'] },
+  { names: ['plain yogurt', 'yogurt', 'yoghurt', 'ဒိန်ချဉ်'], nutrients: ['calcium', 'protein'] },
+  { names: ['lentil', 'lentils', 'ပဲနီလေး', 'ကုလားပဲ', 'chickpeas', 'chickpea'], nutrients: ['iron', 'protein', 'fiber'] },
+  { names: ['spinach', 'ဟင်းနုနွယ်', 'ဟင်းနုနွယ်ရွက်'], nutrients: ['iron', 'fiber'] },
+  { names: ['banana', 'bananas', 'ငှက်ပျောသီး'], nutrients: ['potassium'] },
+  { names: ['potato', 'potatoes', 'အာလူး'], nutrients: ['potassium'] },
+  { names: ['orange', 'oranges', 'လိမ္မော်သီး', 'broccoli', 'ပန်းဂေါ်ဖီစိမ်း', 'ဘရိုကိုလီ'], nutrients: ['vitamin-c'] },
+  { names: ['egg', 'eggs', 'boiled egg', 'ကြက်ဥ', 'ကြက်ဥပြုတ်', 'chicken', 'ကြက်သား', 'fish', 'ငါး', 'ငါးသား', 'tuna', 'salmon', 'shrimp', 'ပုစွန်', 'tofu', 'တို့ဖူး', 'တိုဖူး'], nutrients: ['protein'] },
+  { names: ['rice', 'white rice', 'steamed rice', 'cooked rice', 'plain rice', 'brown rice', 'ထမင်း', 'ထမင်းဖြူ', 'ဆန်လုံးညို'], nutrients: ['carbs'] },
+  { names: [
+    'noodles', 'rice noodles', 'wheat noodles', 'egg noodles', 'noodle soup', 'spicy noodle soup',
+    'ခေါက်ဆွဲ', 'ခေါက်ဆွဲပြုတ်', 'ခေါက်ဆွဲဟင်းရည်', 'အစပ်ခေါက်ဆွဲဟင်းရည်', 'ခေါက်ဆွဲသုပ်', 'အစပ်ခေါက်ဆွဲ', 'ခေါက်ဆွဲအစပ်',
+    'ဂျုံခေါက်ဆွဲ', 'ဆန်ခေါက်ဆွဲ', 'ဆန်ကြာဆံ', 'ကြာဆံ', 'မုန့်ဟင်းခါး', 'ရှမ်းခေါက်ဆွဲ',
+    'pasta', 'spaghetti', 'ပတ်စတာ', 'စပါဂက်တီ', 'bread', 'toast', 'ပေါင်မုန့်',
+  ], nutrients: ['carbs'] },
+];
+const nutrientsByIngredient = new Map(ingredientSources.flatMap(({ names, nutrients }) =>
+  names.map(name => [normalize(name), nutrients] as const),
+));
+
+const macros = ['protein', 'carbs', 'fat'] as const;
+
+/** Reuse stored highlights and fill gaps from the scan's existing evidence, including in older history. */
+export function nutrientHighlightsFor(verdict: VerdictResponse, reported: readonly NutrientId[] = []): NutrientHighlight[] {
+  const sources = new Map<NutrientId, NutrientHighlight>();
+  const add = (item: NutrientHighlight) => {
+    if (!sources.has(item.nutrient)) sources.set(item.nutrient, item);
+  };
+
+  if (verdict.source === 'photo') {
+    const details = verdict.details?.kind === 'photo' ? verdict.details : undefined;
+    if (verdict.level === 'unsure' || details?.confidence === 'low'
+      || !verdict.foodName.trim() || burmeseText(verdict.foodName.trim()) === burmeseText('Unknown food')) return [];
+
+    for (const item of verdict.nutrientHighlights ?? []) {
+      if (item.source !== 'open-food-facts') add(item);
+    }
+    const photo = details?.photo;
+    for (const { name, evidence } of photo?.ingredients ?? []) {
+      if (evidence !== 'seen') continue;
+      for (const nutrient of nutrientsByIngredient.get(normalize(name)) ?? []) {
+        add({ nutrient, source: 'photo', ingredient: name });
+      }
+    }
+    for (const nutrient of macros) {
+      const estimate = photo?.[nutrient];
+      if (estimate && estimate.min > 0) add({ nutrient, source: 'photo-estimate' });
+    }
+    // Use typical composition only for an exact match to a recognized food type.
+    for (const nutrient of nutrientsByIngredient.get(normalize(verdict.foodName)) ?? []) {
+      add({ nutrient, source: 'food-type' });
+    }
+  } else {
+    for (const item of verdict.nutrientHighlights ?? []) {
+      if (item.source === 'open-food-facts') add(item);
+    }
+    for (const nutrient of reported) add({ nutrient, source: 'open-food-facts' });
+    const nutrition = verdict.details?.kind === 'product' ? verdict.details.product.nutrition : undefined;
+    for (const nutrient of macros) {
+      if ((nutrition?.[nutrient] ?? 0) > 0) add({ nutrient, source: 'open-food-facts' });
+    }
+  }
+
+  return NUTRIENT_IDS.flatMap(nutrient => sources.get(nutrient) ?? []).slice(0, MAX_NUTRIENT_HIGHLIGHTS);
+}

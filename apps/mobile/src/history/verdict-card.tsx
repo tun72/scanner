@@ -1,4 +1,4 @@
-import { burmeseText, burmeseVerdict, type NutrientId, type VerdictReason, type VerdictResponse } from '@food-scanner/contracts';
+import { burmeseText, burmeseVerdict, nutrientHighlightsFor, type NutrientHighlight, type NutrientId, type VerdictReason, type VerdictResponse } from '@food-scanner/contracts';
 import { useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,37 +19,37 @@ const nutrientCopy: Record<NutrientId, { name: string; role: string }> = {
   'vitamin-c': { name: 'ဗီတာမင် စီ', role: 'အရေပြားနဲ့ တစ်ရှူးတွေအတွက် လိုအပ်တဲ့ ကော်လာဂျင် ဖွဲ့စည်းဖို့ ကူညီပေးပါတယ်။' },
   protein: { name: 'ပရိုတင်း', role: 'ကြွက်သားနဲ့ တစ်ရှူးတွေ တည်ဆောက်ပြီး ပြုပြင်ဖို့ ကူညီပေးပါတယ်။' },
   fiber: { name: 'အမျှင်ဓာတ်', role: 'ဝမ်းမှန်ဖို့ ကူညီပေးပါတယ်။' },
+  carbs: { name: 'ကာဗိုဟိုက်ဒရိတ်', role: 'ခန္ဓာကိုယ် လှုပ်ရှားဖို့နဲ့ ဦးနှောက် အလုပ်လုပ်ဖို့ စွမ်းအင် ပေးပါတယ်။' },
+  fat: { name: 'အဆီ', role: 'ဗီတာမင်အချို့ကို ခန္ဓာကိုယ်က စုပ်ယူနိုင်ဖို့ ကူညီပေးပါတယ်။' },
+};
+
+const highlightEvidence: Record<NutrientHighlight['source'], string> = {
+  photo: 'ပုံထဲမှာ တွေ့ရတဲ့ အစားအစာအရ',
+  'photo-estimate': 'ဓာတ်ပုံအရ ခန့်မှန်းချက်',
+  'food-type': 'အစားအစာ အမျိုးအစားအရ ခန့်မှန်းချက်',
+  'open-food-facts': 'ကုန်ပစ္စည်း အညွှန်းအရ · Open Food Facts',
 };
 
 function NutrientHighlights({ verdict }: { verdict: VerdictResponse }) {
-  if (verdict.source === 'photo' && (verdict.level === 'unsure' || verdict.foodName === burmeseText('Unknown food'))) return null;
-
-  const highlights = verdict.nutrientHighlights?.filter(highlight =>
-    highlight.source === (verdict.source === 'photo' ? 'photo' : 'open-food-facts'),
-  ) ?? [];
+  const highlights = nutrientHighlightsFor(verdict);
+  if (highlights.length === 0) return null;
 
   return (
     <GlassCard>
-      <Text style={shared.heading} accessibilityRole="header">ခန္ဓာကိုယ်အတွက် အာဟာရ</Text>
-      {highlights.length === 0 ? <Text style={shared.muted}>အာဟာရအချက်အလက် မလုံလောက်သေးပါ။</Text> : (
-        <>
-          <Text style={shared.muted}>
-            {verdict.source === 'photo' ? 'ဓာတ်ပုံအရ ခန့်မှန်းချက်' : 'ကုန်ပစ္စည်း အာဟာရအချက်အလက် · Open Food Facts'}
-          </Text>
-          {highlights.map(highlight => {
-            const { name, role } = nutrientCopy[highlight.nutrient];
-            return (
-              <View key={highlight.nutrient} style={styles.reason}>
-                <View style={styles.tags}>
-                  <Text style={styles.amount}>{name}</Text>
-                  {highlight.source === 'photo' && <Text style={[styles.tag, styles.source]}>{highlight.ingredient}</Text>}
-                </View>
-                <Text style={shared.body}>{role}</Text>
-              </View>
-            );
-          })}
-        </>
-      )}
+      <Text style={shared.heading} accessibilityRole="header">ခန္ဓာကိုယ်အတွက် ဘာအကျိုးရှိလဲ</Text>
+      {highlights.map(highlight => {
+        const { name, role } = nutrientCopy[highlight.nutrient];
+        return (
+          <View key={highlight.nutrient} style={styles.reason}>
+            <View style={styles.tags}>
+              <Text style={styles.amount}>{name}</Text>
+              {highlight.source === 'photo' && <Text style={[styles.tag, styles.source]}>{highlight.ingredient}</Text>}
+            </View>
+            <Text style={shared.body}>{role}</Text>
+            <Text style={shared.muted}>{highlightEvidence[highlight.source]}</Text>
+          </View>
+        );
+      })}
     </GlassCard>
   );
 }
