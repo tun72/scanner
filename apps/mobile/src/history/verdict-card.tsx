@@ -41,11 +41,10 @@ function NutrientHighlights({ verdict }: { verdict: VerdictResponse }) {
         const { name, role } = nutrientCopy[highlight.nutrient];
         return (
           <View key={highlight.nutrient} style={styles.reason}>
-            <View style={styles.tags}>
-              <Text style={styles.amount}>{name}</Text>
-              {highlight.source === 'photo' && <Text style={[styles.tag, styles.source]}>{highlight.ingredient}</Text>}
-            </View>
-            <Text style={shared.body}>{role}</Text>
+            <Text style={styles.amount}>{name}</Text>
+            {highlight.source === 'photo'
+              ? <Text style={shared.body}>{highlight.ingredient}မှာပါတဲ့ {name}က {role}</Text>
+              : <Text style={shared.body}>{role}</Text>}
             <Text style={shared.muted}>{highlightEvidence[highlight.source]}</Text>
           </View>
         );

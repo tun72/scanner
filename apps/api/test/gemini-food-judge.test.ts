@@ -17,11 +17,15 @@ const response = (finishReason = 'STOP', facts = {}) => Response.json({
 });
 
 describe('Gemini food-only mode', () => {
-  it('TC10 decodes clear and possible ingredient evidence from the provider for a photo', async () => {
+  it('TC10 combines named foods with Gemini nutrient evidence from clearly visible ingredients', async () => {
     const jpeg = await sharp({ create: { width: 32, height: 24, channels: 3, background: 'white' } }).jpeg().toBuffer();
     const photoDetails = {
       portionGrams: null, calories: null, protein: null, fat: null, carbs: null,
-      ingredients: [{ name: 'ငှက်ပျောသီး', evidence: 'seen' }, { name: 'နွားနို့', evidence: 'possible' }],
+      ingredients: [
+        { name: 'ငှက်ပျောသီး', evidence: 'seen' },
+        { name: 'အမဲသားကင် အတုံးသေး', evidence: 'seen', nutrients: ['protein'] },
+        { name: 'နွားနို့', evidence: 'possible', nutrients: ['calcium'] },
+      ],
     };
     const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response('STOP', { foodName: 'ငှက်ပျောသီး', features: [], photoDetails }));
     const assessFood = createAssessFood({ judge: createGeminiFoodJudge({ apiKey: 'fixture', fetcher }), products: fakeProducts(), now: () => FIXED_NOW });
@@ -29,7 +33,10 @@ describe('Gemini food-only mode', () => {
     const result = await assessFood(photoScan({ photo: jpeg.toString('base64'), locale: 'my-MM' }));
     expect(result).toMatchObject({ kind: 'verdict', response: {
       foodName: 'ငှက်ပျောသီး', details: { confidence: 'high', photo: { ingredients: photoDetails.ingredients } },
-      nutrientHighlights: [{ nutrient: 'potassium', source: 'photo', ingredient: 'ငှက်ပျောသီး' }],
+      nutrientHighlights: [
+        { nutrient: 'potassium', source: 'photo', ingredient: 'ငှက်ပျောသီး' },
+        { nutrient: 'protein', source: 'photo', ingredient: 'အမဲသားကင် အတုံးသေး' },
+      ],
     } });
     expect(fetcher).toHaveBeenCalledOnce();
   });

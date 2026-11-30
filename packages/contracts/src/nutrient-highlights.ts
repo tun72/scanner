@@ -1,7 +1,7 @@
 import { burmeseText } from './burmese.ts';
 import { MAX_NUTRIENT_HIGHLIGHTS, NUTRIENT_IDS, type NutrientHighlight, type NutrientId, type VerdictResponse } from './verdict-response.ts';
 
-const normalize = (name: string) => name.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ');
+const normalize = (name: string) => name.normalize('NFC').replace(/[\u200b\u2060]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
 
 // Exact aliases avoid treating flavored broths and substitute ingredients as the foods in their names.
 const ingredientSources: { names: string[]; nutrients: NutrientId[] }[] = [
@@ -12,12 +12,13 @@ const ingredientSources: { names: string[]; nutrients: NutrientId[] }[] = [
   { names: ['banana', 'bananas', 'ငှက်ပျောသီး'], nutrients: ['potassium'] },
   { names: ['potato', 'potatoes', 'အာလူး'], nutrients: ['potassium'] },
   { names: ['orange', 'oranges', 'လိမ္မော်သီး', 'broccoli', 'ပန်းဂေါ်ဖီစိမ်း', 'ဘရိုကိုလီ'], nutrients: ['vitamin-c'] },
-  { names: ['egg', 'eggs', 'boiled egg', 'ကြက်ဥ', 'ကြက်ဥပြုတ်', 'chicken', 'ကြက်သား', 'fish', 'ငါး', 'ငါးသား', 'tuna', 'salmon', 'shrimp', 'ပုစွန်', 'tofu', 'တို့ဖူး', 'တိုဖူး'], nutrients: ['protein'] },
+  { names: ['egg', 'eggs', 'boiled egg', 'ကြက်ဥ', 'ကြက်ဥပြုတ်', 'ပြုတ်ကြက်ဥ', 'ကြက်ဥတစ်ခြမ်း', 'chicken', 'ကြက်သား', 'fish', 'ငါး', 'ငါးသား', 'tuna', 'salmon', 'shrimp', 'ပုစွန်', 'tofu', 'တို့ဖူး', 'တိုဖူး'], nutrients: ['protein'] },
+  { names: ['pork', 'sliced pork', 'roast pork', 'chashu', 'ဝက်သား', 'ဝက်သားပြား', 'ဝက်သားကင်'], nutrients: ['protein'] },
   { names: ['rice', 'white rice', 'steamed rice', 'cooked rice', 'plain rice', 'brown rice', 'ထမင်း', 'ထမင်းဖြူ', 'ဆန်လုံးညို'], nutrients: ['carbs'] },
   { names: [
-    'noodles', 'rice noodles', 'wheat noodles', 'egg noodles', 'noodle soup', 'spicy noodle soup',
+    'noodles', 'rice noodles', 'wheat noodles', 'egg noodles', 'noodle soup', 'spicy noodle soup', 'ramen', 'ramen noodles', 'ramen noodle soup',
     'ခေါက်ဆွဲ', 'ခေါက်ဆွဲပြုတ်', 'ခေါက်ဆွဲဟင်းရည်', 'အစပ်ခေါက်ဆွဲဟင်းရည်', 'ခေါက်ဆွဲသုပ်', 'အစပ်ခေါက်ဆွဲ', 'ခေါက်ဆွဲအစပ်',
-    'ဂျုံခေါက်ဆွဲ', 'ဆန်ခေါက်ဆွဲ', 'ဆန်ကြာဆံ', 'ကြာဆံ', 'မုန့်ဟင်းခါး', 'ရှမ်းခေါက်ဆွဲ',
+    'ဂျုံခေါက်ဆွဲ', 'ရာမင်', 'ရာမန်', 'ရာမင်ခေါက်ဆွဲ', 'ရာမန်ခေါက်ဆွဲ', 'ရမင်ခေါက်ဆွဲ', 'ဆန်ခေါက်ဆွဲ', 'ဆန်ကြာဆံ', 'ကြာဆံ', 'မုန့်ဟင်းခါး', 'ရှမ်းခေါက်ဆွဲ',
     'pasta', 'spaghetti', 'ပတ်စတာ', 'စပါဂက်တီ', 'bread', 'toast', 'ပေါင်မုန့်',
   ], nutrients: ['carbs'] },
 ];
@@ -43,9 +44,14 @@ export function nutrientHighlightsFor(verdict: VerdictResponse, reported: readon
       if (item.source !== 'open-food-facts') add(item);
     }
     const photo = details?.photo;
-    for (const { name, evidence } of photo?.ingredients ?? []) {
-      if (evidence !== 'seen') continue;
+    const seenIngredients = photo?.ingredients?.filter(ingredient => ingredient.evidence === 'seen') ?? [];
+    for (const { name } of seenIngredients) {
       for (const nutrient of nutrientsByIngredient.get(normalize(name)) ?? []) {
+        add({ nutrient, source: 'photo', ingredient: name });
+      }
+    }
+    for (const { name, nutrients } of seenIngredients) {
+      for (const nutrient of nutrients ?? []) {
         add({ nutrient, source: 'photo', ingredient: name });
       }
     }
