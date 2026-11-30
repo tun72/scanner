@@ -18,11 +18,9 @@ describe('the verdict card', () => {
     ]);
     expect(screen.getAllByText('ပုံထဲမှာ တွေ့ရတဲ့ အစားအစာအရ')).toHaveLength(2);
     expect(screen.getByText('ကယ်လ်စီယမ်')).toBeTruthy();
-    expect(screen.getByText('အရိုးနဲ့ သွားတွေ သန်မာဖို့ ကူညီပေးပါတယ်။')).toBeTruthy();
-    expect(screen.getByText('ဒိန်ချဉ်')).toBeTruthy();
+    expect(screen.getByText('ဒိန်ချဉ်မှာပါတဲ့ ကယ်လ်စီယမ်က အရိုးနဲ့ သွားတွေ သန်မာဖို့ ကူညီပေးပါတယ်။')).toBeTruthy();
     expect(screen.getByText('အမျှင်ဓာတ်')).toBeTruthy();
-    expect(screen.getByText('ဝမ်းမှန်ဖို့ ကူညီပေးပါတယ်။')).toBeTruthy();
-    expect(screen.getByText('ကုလားပဲ')).toBeTruthy();
+    expect(screen.getByText('ကုလားပဲမှာပါတဲ့ အမျှင်ဓာတ်က ဝမ်းမှန်ဖို့ ကူညီပေးပါတယ်။')).toBeTruthy();
   });
 
   it('explains the benefits for an older noodle scan and hides the card when there is no evidence', async () => {
@@ -41,6 +39,24 @@ describe('the verdict card', () => {
       await view.rerender(<VerdictCard verdict={saved} />);
       expect(screen.queryByText('ခန္ဓာကိုယ်အတွက် ဘာအကျိုးရှိလဲ')).toBeNull();
     }
+  });
+
+  it('shows what the noodles and sliced pork each contribute on a saved ramen result', async () => {
+    await render(<VerdictCard verdict={verdict({
+      foodName: 'ရာမင်ခေါက်ဆွဲ',
+      level: 'caution',
+      details: { kind: 'photo', confidence: 'high', photo: {
+        portionGrams: 500, calories: { min: 450, max: 650 },
+        ingredients: [
+          { name: 'ဂျုံခေါက်ဆွဲ', evidence: 'seen' },
+          { name: 'ဝက်သားပြား', evidence: 'seen' },
+        ],
+      } },
+    })} />);
+
+    expect(screen.getByText('သတိပြုရန်')).toBeTruthy();
+    expect(screen.getByText('ဂျုံခေါက်ဆွဲမှာပါတဲ့ ကာဗိုဟိုက်ဒရိတ်က ခန္ဓာကိုယ် လှုပ်ရှားဖို့နဲ့ ဦးနှောက် အလုပ်လုပ်ဖို့ စွမ်းအင် ပေးပါတယ်။')).toBeTruthy();
+    expect(screen.getByText('ဝက်သားပြားမှာပါတဲ့ ပရိုတင်းက ကြွက်သားနဲ့ တစ်ရှူးတွေ တည်ဆောက်ပြီး ပြုပြင်ဖို့ ကူညီပေးပါတယ်။')).toBeTruthy();
   });
 
   it('labels a calorie range as estimated and distinguishes what is visible from possible ingredients', async () => {

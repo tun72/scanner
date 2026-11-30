@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CONCERN_SEVERITIES, CONDITION_LABELS, type ConcernSeverity, type ConditionId, type ScanProfile, type VerdictLevel, type VerdictReason } from '@food-scanner/contracts';
+import { CONCERN_SEVERITIES, CONDITION_LABELS, NutrientIdSchema, type ConcernSeverity, type ConditionId, type ScanProfile, type VerdictLevel, type VerdictReason } from '@food-scanner/contracts';
 
 /** A concern is about one of the user's conditions, or about what they wrote in their notes. */
 export const NOTES_TARGET = 'notes';
@@ -32,7 +32,11 @@ export const photoDraft = z.object({
   protein: draftRange.nullable(),
   fat: draftRange.nullable(),
   carbs: draftRange.nullable(),
-  ingredients: z.array(z.object({ name: z.string(), evidence: z.enum(['seen', 'possible']) })),
+  ingredients: z.array(z.object({
+    name: z.string(),
+    evidence: z.enum(['seen', 'possible']),
+    nutrients: z.array(NutrientIdSchema).optional().catch(undefined),
+  })),
 });
 type PhotoDraft = z.infer<typeof photoDraft>;
 

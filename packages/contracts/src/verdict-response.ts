@@ -23,6 +23,12 @@ export type VerdictReason = z.infer<typeof VerdictReasonSchema>;
 const amount = z.number().nonnegative().max(100_000);
 export const NutritionRangeSchema = z.object({ min: amount, max: amount })
   .refine(({ min, max }) => min <= max);
+export const NUTRIENT_IDS = ['calcium', 'iron', 'potassium', 'vitamin-c', 'protein', 'fiber', 'carbs', 'fat'] as const;
+export type NutrientId = typeof NUTRIENT_IDS[number];
+export const MAX_NUTRIENT_HIGHLIGHTS = 3;
+
+export const NutrientIdSchema = z.enum(NUTRIENT_IDS);
+
 export const PhotoDetailsSchema = z.object({
   portionGrams: amount.positive().optional().catch(undefined),
   calories: NutritionRangeSchema.optional().catch(undefined),
@@ -32,6 +38,7 @@ export const PhotoDetailsSchema = z.object({
   ingredients: z.array(z.object({
     name: z.string().trim().min(1).max(90),
     evidence: z.enum(['seen', 'possible']),
+    nutrients: z.array(NutrientIdSchema).max(MAX_NUTRIENT_HIGHLIGHTS).optional().catch(undefined),
   })).max(12).optional().catch(undefined),
 });
 export const ProductDetailsSchema = z.object({
@@ -48,16 +55,11 @@ export const ProductDetailsSchema = z.object({
 });
 export type ProductDetails = z.infer<typeof ProductDetailsSchema>;
 
-export const NUTRIENT_IDS = ['calcium', 'iron', 'potassium', 'vitamin-c', 'protein', 'fiber', 'carbs', 'fat'] as const;
-export type NutrientId = typeof NUTRIENT_IDS[number];
-export const MAX_NUTRIENT_HIGHLIGHTS = 3;
-
-const nutrient = z.enum(NUTRIENT_IDS);
 const NutrientHighlightSchema = z.discriminatedUnion('source', [
-  z.object({ nutrient, source: z.literal('photo'), ingredient: z.string().trim().min(1).max(90) }),
-  z.object({ nutrient, source: z.literal('open-food-facts') }),
+  z.object({ nutrient: NutrientIdSchema, source: z.literal('photo'), ingredient: z.string().trim().min(1).max(90) }),
+  z.object({ nutrient: NutrientIdSchema, source: z.literal('open-food-facts') }),
   z.object({ nutrient: z.enum(['protein', 'carbs', 'fat']), source: z.literal('photo-estimate') }),
-  z.object({ nutrient, source: z.literal('food-type') }),
+  z.object({ nutrient: NutrientIdSchema, source: z.literal('food-type') }),
 ]);
 export type NutrientHighlight = z.infer<typeof NutrientHighlightSchema>;
 
