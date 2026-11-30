@@ -52,14 +52,32 @@ describe('judging a photo', () => {
 
   it.each([
     ['low confidence', { confidence: 'low', photoDetails: photoWith([seen('Banana')]) }, 'unsure'],
-    ['medium confidence', { confidence: 'medium', photoDetails: photoWith([seen('Banana')]) }, 'safe'],
     ['non-food', { isFood: false, photoDetails: photoWith([seen('Banana')]) }, 'unsure'],
     ['unidentified food', { foodName: '', photoDetails: photoWith([seen('Banana')]) }, 'safe'],
-    ['hidden or unsupported ingredients', { photoDetails: photoWith([{ name: 'milk', evidence: 'possible' }, seen('rice'), seen('chicken-flavored broth')]) }, 'safe'],
+    ['hidden or unsupported ingredients', { foodName: 'Unspecified stew', photoDetails: photoWith([{ name: 'milk', evidence: 'possible' }, seen('chicken-flavored broth')]) }, 'safe'],
   ] as const)('TC2 drops unsupported evidence from %s and preserves the verdict', async (_name, overrides, level) => {
     const outcome = await assessWith(judgeReturning(overrides))(photoScan());
     expect(outcome).toMatchObject({ kind: 'verdict', response: { level } });
     expect(outcome.kind === 'verdict' && outcome.response.nutrientHighlights).toBeUndefined();
+  });
+
+  it('combines visible noodles and positive macro estimates while preserving the caution', async () => {
+    const judge = judgeReturning({
+      foodName: 'အစပ်ခေါက်ဆွဲ', confidence: 'medium',
+      photoDetails: {
+        ...photoWith([seen('ဂျုံခေါက်ဆွဲ'), { name: 'spinach', evidence: 'possible' }]),
+        protein: { min: 4, max: 8 }, fat: { min: 0, max: 8 }, carbs: { min: 32, max: 40 },
+      },
+      concerns: [{ about: 'gerd', trigger: 'ငရုတ်ဆီ', severity: 'caution', explanation: 'ငရုတ်ဆီ ပါနိုင်ပါတယ်။' }],
+    });
+
+    expect(await assessWith(judge)(photoScan({ locale: 'my-MM' }))).toMatchObject({ kind: 'verdict', response: {
+      level: 'caution', flaggedIngredients: ['ငရုတ်ဆီ'],
+      nutrientHighlights: [
+        { nutrient: 'protein', source: 'photo-estimate' },
+        { nutrient: 'carbs', source: 'photo', ingredient: 'ဂျုံခေါက်ဆွဲ' },
+      ],
+    } });
   });
 
   it('TC7 keeps at most three unique nutrients with minerals first', async () => {

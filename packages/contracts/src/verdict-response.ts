@@ -48,7 +48,7 @@ export const ProductDetailsSchema = z.object({
 });
 export type ProductDetails = z.infer<typeof ProductDetailsSchema>;
 
-export const NUTRIENT_IDS = ['calcium', 'iron', 'potassium', 'vitamin-c', 'protein', 'fiber'] as const;
+export const NUTRIENT_IDS = ['calcium', 'iron', 'potassium', 'vitamin-c', 'protein', 'fiber', 'carbs', 'fat'] as const;
 export type NutrientId = typeof NUTRIENT_IDS[number];
 export const MAX_NUTRIENT_HIGHLIGHTS = 3;
 
@@ -56,6 +56,8 @@ const nutrient = z.enum(NUTRIENT_IDS);
 const NutrientHighlightSchema = z.discriminatedUnion('source', [
   z.object({ nutrient, source: z.literal('photo'), ingredient: z.string().trim().min(1).max(90) }),
   z.object({ nutrient, source: z.literal('open-food-facts') }),
+  z.object({ nutrient: z.enum(['protein', 'carbs', 'fat']), source: z.literal('photo-estimate') }),
+  z.object({ nutrient, source: z.literal('food-type') }),
 ]);
 export type NutrientHighlight = z.infer<typeof NutrientHighlightSchema>;
 

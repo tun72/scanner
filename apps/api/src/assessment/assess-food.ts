@@ -1,8 +1,7 @@
-import { burmeseVerdict, PhotoDetailsSchema, VerdictResponseSchema, type AssessmentError, type ScanRequest, type VerdictResponse } from '@food-scanner/contracts';
+import { burmeseVerdict, nutrientHighlightsFor, PhotoDetailsSchema, VerdictResponseSchema, type AssessmentError, type ScanRequest, type VerdictResponse } from '@food-scanner/contracts';
 import { checkScanRequest } from './check-request.ts';
 import { aiUnavailable, productLookupUnavailable, productNotFound } from './errors.ts';
 import type { FoodJudge, JudgeFailure, JudgeResult, TokenUsage } from './food-judge.ts';
-import { highlightsFromPhoto, highlightsFromProduct } from './nutrient-highlights.ts';
 import type { LookupFailure, ProductFacts, ProductLookup } from './product-lookup.ts';
 import { applyVerdictRules, labelForTarget, type Verdict } from './verdict.ts';
 
@@ -94,17 +93,11 @@ export function createAssessFood({ judge, products, now, requireFoodOnlyPhoto = 
     if (scanKind === 'photo' && judged.draft.isFood) {
       const photo = verdict.level === 'unsure' ? undefined : PhotoDetailsSchema.safeParse(judged.draft.photoDetails).data;
       candidate.details = { kind: 'photo', confidence: judged.draft.confidence, ...(photo ? { photo } : {}) };
-      if (judged.draft.foodName.trim() && judged.draft.confidence === 'high' && photo?.ingredients) {
-        const highlights = highlightsFromPhoto(photo.ingredients);
-        if (highlights.length) candidate.nutrientHighlights = highlights;
-      }
-    } else if (product) {
-      if (product.details) candidate.details = { kind: 'product', product: product.details };
-      if (product.reportedNutrients) {
-        const highlights = highlightsFromProduct(product.reportedNutrients);
-        if (highlights.length) candidate.nutrientHighlights = highlights;
-      }
+    } else if (product?.details) {
+      candidate.details = { kind: 'product', product: product.details };
     }
+    const highlights = nutrientHighlightsFor(candidate, product?.reportedNutrients);
+    if (highlights.length) candidate.nutrientHighlights = highlights;
 
     // The draft's shape is already checked, but its texts are not: an empty explanation or
     // trigger would give the user a reason they cannot read, so it counts as a bad reply.

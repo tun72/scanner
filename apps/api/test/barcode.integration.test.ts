@@ -17,7 +17,7 @@ const TEST_YOGURT_BARCODE = '12345678';
 const yogurtReply = { status: 1, product: {
   product_name_my: 'ဒိန်ချဉ်', product_name: 'Plain yogurt', product_quantity_unit: 'g',
   serving_size: '1 cup (150 g)', serving_quantity: 150,
-  nutriments: { calcium_100g: 0.1, proteins_serving: 6 },
+  nutriments: { calcium_100g: 0.1, proteins_serving: 6, carbohydrates_serving: 8 },
 } };
 
 const claudeDraft = draft({
@@ -57,6 +57,7 @@ describe('barcode scan through the API, Open Food Facts and the Claude SDK', () 
       foodName: 'ဒိန်ချဉ်', source: 'product', nutrientHighlights: [
         { nutrient: 'calcium', source: 'open-food-facts' },
         { nutrient: 'protein', source: 'open-food-facts' },
+        { nutrient: 'carbs', source: 'open-food-facts' },
       ],
     });
   });
