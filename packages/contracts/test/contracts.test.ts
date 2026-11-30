@@ -75,6 +75,8 @@ describe('verdict response', () => {
     const saved = { id: photoScan.installId, photoState: 'ready', scannedAt: verdict.assessedAt, verdict };
     expect(CloudScanSchema.parse({ ...saved, verdict: { ...verdict, benefitsSummary } }).verdict.benefitsSummary).toBe(benefitsSummary);
     expect(CloudScanSchema.parse({ ...saved, verdict: { ...verdict, benefitsSummary: ['unexpected list'] } }).verdict.benefitsSummary).toBeUndefined();
+    const benefitsDetails = [benefitsSummary, 'ကုလားပဲထဲက အမျှင်ဓာတ်က ဝမ်းမှန်ဖို့ ကူညီပါတယ်။'];
+    expect(CloudScanSchema.parse({ ...saved, verdict: { ...verdict, benefitsDetails } }).verdict.benefitsDetails).toEqual(benefitsDetails);
   });
 
   it.each([

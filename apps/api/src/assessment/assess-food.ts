@@ -1,4 +1,4 @@
-import { BenefitsSummarySchema, burmeseText, burmeseVerdict, nutrientHighlightsFor, PhotoDetailsSchema, VerdictResponseSchema, type AssessmentError, type ScanRequest, type VerdictResponse } from '@food-scanner/contracts';
+import { BenefitsDetailsSchema, BenefitsSummarySchema, burmeseText, burmeseVerdict, nutrientHighlightsFor, PhotoDetailsSchema, VerdictResponseSchema, type AssessmentError, type ScanRequest, type VerdictResponse } from '@food-scanner/contracts';
 import { checkScanRequest } from './check-request.ts';
 import { aiUnavailable, productLookupUnavailable, productNotFound } from './errors.ts';
 import type { FoodJudge, JudgeFailure, JudgeResult, TokenUsage } from './food-judge.ts';
@@ -51,33 +51,36 @@ function toResponse(verdict: Verdict, source: VerdictResponse['source'], foodNam
   };
 }
 
-function supportedPhotoBenefits(summary: unknown, verdict: VerdictResponse, isBurmese: boolean): string | undefined {
-  const text = BenefitsSummarySchema.safeParse(summary).data;
-  if (!text || verdict.level === 'unsure' || verdict.details?.kind !== 'photo'
-    || burmeseText(verdict.foodName) === burmeseText('Unknown food')
-    || (isBurmese && !/[က-အ]/u.test(text))) return undefined;
+function supportedPhotoBenefits(
+  paragraphs: readonly string[], verdict: VerdictResponse, isBurmese: boolean,
+): string[] {
+  if (verdict.level === 'unsure' || verdict.details?.kind !== 'photo'
+    || burmeseText(verdict.foodName) === burmeseText('Unknown food')) return [];
 
   const normalize = (value: string) => value.normalize('NFC').replace(/[\u200b\u2060]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
   const dish = normalize(verdict.foodName);
-  const paragraph = normalize(text);
-  if (!dish || !paragraph.includes(dish)) return undefined;
-
-  const sentences = paragraph.split(isBurmese ? /[။!?]+/u : /[.!?]+(?:\s+|$)/u)
-    .map(sentence => sentence.trim()).filter(Boolean);
-  if (new Set(sentences).size !== sentences.length) return undefined;
-
+  if (!dish) return [];
   const ingredients = verdict.details.photo?.ingredients ?? [];
   const visibleNames = ingredients.filter(item => item.evidence === 'seen').map(item => normalize(item.name)).filter(Boolean);
-  const mentionsPossibleFood = ingredients.some(item => {
-    if (item.evidence !== 'possible') return false;
-    const name = normalize(item.name);
-    // A less specific possible label can be part of the recognized dish or a visible ingredient.
-    return name && paragraph.includes(name) && !dish.includes(name) && !visibleNames.some(visible => visible.includes(name));
-  });
-  if (mentionsPossibleFood) return undefined;
-
+  const uncertainNames = ingredients.filter(item => item.evidence === 'possible').map(item => normalize(item.name))
+    .filter(name => name && !dish.includes(name) && !visibleNames.some(visible => visible.includes(name)));
   const knownDish = verdict.nutrientHighlights?.some(highlight => highlight.source === 'food-type');
-  return visibleNames.some(name => paragraph.includes(name)) || knownDish ? text : undefined;
+  const previousSentences = new Set<string>();
+  const accepted: string[] = [];
+
+  for (const text of paragraphs) {
+    if (isBurmese && !/[က-အ]/u.test(text)) continue;
+    const paragraph = normalize(text);
+    const namesDish = paragraph.includes(dish);
+    if ((!accepted.length && !namesDish) || uncertainNames.some(name => paragraph.includes(name))) continue;
+    if (!visibleNames.some(name => paragraph.includes(name)) && !(knownDish && namesDish)) continue;
+    const sentences = paragraph.split(isBurmese ? /[။!?]+/u : /[.!?]+(?:\s+|$)/u)
+      .map(sentence => sentence.trim()).filter(Boolean);
+    if (new Set(sentences).size !== sentences.length || sentences.some(sentence => previousSentences.has(sentence))) continue;
+    sentences.forEach(sentence => previousSentences.add(sentence));
+    accepted.push(text);
+  }
+  return accepted;
 }
 
 /**
@@ -129,8 +132,15 @@ export function createAssessFood({ judge, products, now, requireFoodOnlyPhoto = 
     if (highlights.length) candidate.nutrientHighlights = highlights;
     const isBurmese = check.request.locale.split('-')[0] === 'my';
     if (scanKind === 'photo') {
-      const summary = supportedPhotoBenefits(judged.draft.benefitsSummary, candidate, isBurmese);
-      if (summary) candidate.benefitsSummary = summary;
+      const details = BenefitsDetailsSchema.safeParse(judged.draft.benefitsDetails).data;
+      const paragraphs = supportedPhotoBenefits(details ?? [], candidate, isBurmese);
+      if (paragraphs.length) {
+        candidate.benefitsDetails = paragraphs;
+      } else {
+        const summary = BenefitsSummarySchema.safeParse(judged.draft.benefitsSummary).data;
+        const [supported] = supportedPhotoBenefits(summary ? [summary] : [], candidate, isBurmese);
+        if (supported) candidate.benefitsSummary = supported;
+      }
     }
 
     // The draft's shape is already checked, but its texts are not: an empty explanation or

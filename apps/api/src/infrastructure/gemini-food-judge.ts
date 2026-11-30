@@ -48,7 +48,7 @@ const foodFacts = z.object({
   photoDetails: photoDraft.nullable().optional(),
 });
 const photoFacts = foodFacts.extend({
-  benefitsSummary: z.string().nullable().optional().catch(null),
+  benefitsDetails: z.array(z.string()).max(3).nullable().optional().catch(null),
 });
 type FoodFacts = z.infer<typeof photoFacts>;
 
@@ -80,10 +80,9 @@ const instruction = [
 ].join('\n\n');
 
 const photoBenefitsInstruction = [
-  'For benefitsSummary, write one plain-text paragraph of three or four natural sentences, aiming for 400–750 characters when the evidence supports that much detail. Open by naming the dish with the exact value returned in foodName. For a mixed dish, use the exact names from photoDetails of the one or two clearly visible ingredients that make its most meaningful contributions.',
-  'Connect each chosen ingredient to a nutrient it typically supplies and explain a distinct everyday body function that nutrient supports. Add a brief, understandable explanation of how it helps, such as what the body does with the nutrient. For a recognizable single food, describe its most relevant contribution in more depth instead of forcing a second nutrient.',
-  'Choose and order the details to fit this specific food. Do not repeat a sentence or restate the same benefit. Avoid stock openings or closing lines, generic lists of macros, and filler. Use only the clearly recognized food or visible ingredients. Skip trace ingredients, hidden or uncertain ingredients, quantities, portion advice, weight or dieting language, and claims about preventing or treating illness.',
-  'If only one benefit is supported, a shorter paragraph is fine. Return null when the image is unclear, is not food, or lacks evidence for a useful benefit.',
+  'For benefitsDetails, write two or three substantial plain-text paragraphs when supported, with each paragraph as its own array item of about two natural sentences. Start the first paragraph with the exact foodName. Each paragraph should focus on a different meaningful contribution of this food.',
+  'For a mixed dish, name the relevant clearly visible ingredient using its exact name from photoDetails in each paragraph. Explain which nutrient it typically supplies, how the body uses it, and what everyday function that supports. For a recognizable single food, explain distinct well-supported contributions of that food and name it in each paragraph. Give one paragraph if the evidence supports only one contribution.',
+  'Choose the details for this specific food. Use only the recognized food or clearly visible ingredients. Do not repeat a sentence or restate a benefit across paragraphs. Omit headings, lists, trace or hidden ingredients, quantities, portion advice, weight or dieting language, and claims about preventing or treating illness. Return null for unclear images, non-food, or insufficient evidence.',
 ].join(' ');
 
 function draftFor(facts: FoodFacts, profile: ScanProfile, isPhoto: boolean): VerdictDraft {
@@ -129,7 +128,7 @@ function draftFor(facts: FoodFacts, profile: ScanProfile, isPhoto: boolean): Ver
     concerns,
     tip: facts.suggestion ?? (isPhoto ? 'A photo can miss ingredients. Check the recipe or label if you are unsure.' : null),
     retakeHint: null,
-    ...(isPhoto ? { photoDetails: facts.photoDetails, benefitsSummary: facts.benefitsSummary } : {}),
+    ...(isPhoto ? { photoDetails: facts.photoDetails, benefitsDetails: facts.benefitsDetails } : {}),
   };
 }
 

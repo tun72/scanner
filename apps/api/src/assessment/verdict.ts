@@ -24,6 +24,7 @@ export interface VerdictDraft {
   retakeHint: string | null;
   photoDetails?: PhotoDraft | null | undefined;
   benefitsSummary?: string | null | undefined;
+  benefitsDetails?: string[] | null | undefined;
 }
 
 const draftRange = z.object({ min: z.number(), max: z.number() });

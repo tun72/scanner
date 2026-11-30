@@ -74,6 +74,7 @@ const ScanDetailsSchema = z.discriminatedUnion('kind', [
 ]);
 
 export const BenefitsSummarySchema = z.string().trim().min(1).max(900).regex(/^[^\r\n\u2028\u2029]+$/);
+export const BenefitsDetailsSchema = z.array(BenefitsSummarySchema).min(1).max(3);
 
 /**
  * What the API returns for a judged scan.
@@ -93,5 +94,6 @@ export const VerdictResponseSchema = z.object({
   details: ScanDetailsSchema.optional().catch(undefined),
   nutrientHighlights: NutrientHighlightsSchema.optional().catch(undefined),
   benefitsSummary: BenefitsSummarySchema.optional().catch(undefined),
+  benefitsDetails: BenefitsDetailsSchema.optional().catch(undefined),
 });
 export type VerdictResponse = z.infer<typeof VerdictResponseSchema>;

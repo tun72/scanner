@@ -23,7 +23,7 @@ const nutrientCopy: Record<NutrientId, { name: string; role: string }> = {
   fat: { name: 'အဆီ', role: 'ဗီတာမင်အချို့ကို ခန္ဓာကိုယ်က စုပ်ယူနိုင်ဖို့ ကူညီပေးပါတယ်။' },
 };
 
-function fallbackBenefitsParagraph(verdict: VerdictResponse): string {
+function fallbackBenefitsParagraphs(verdict: VerdictResponse): string[] {
   const highlights = nutrientHighlightsFor(verdict);
   // Ingredient and recognized-food evidence are more useful here than a generic macro estimate.
   const selected = highlights.filter(highlight => highlight.source !== 'photo-estimate')
@@ -42,20 +42,23 @@ function fallbackBenefitsParagraph(verdict: VerdictResponse): string {
       context = `${verdict.foodName}မှာ ${highlight.source === 'open-food-facts' ? 'ပါဝင်တဲ့' : 'ပါဝင်နိုင်တဲ့'} `;
     }
     return `${context}${name}က${index === 0 ? '' : 'လည်း'} ${role}`;
-  }).join(' ');
+  });
 }
 
 function FoodBenefits({ verdict }: { verdict: VerdictResponse }) {
   const clearPhoto = verdict.source === 'photo' && verdict.level !== 'unsure'
     && (verdict.details?.kind !== 'photo' || verdict.details.confidence !== 'low');
+  const details = clearPhoto ? verdict.benefitsDetails : undefined;
   const summary = clearPhoto ? verdict.benefitsSummary : undefined;
-  const paragraph = summary ?? fallbackBenefitsParagraph(verdict);
-  if (!paragraph) return null;
+  const paragraphs = details?.length ? details : summary ? [summary] : fallbackBenefitsParagraphs(verdict);
+  if (!paragraphs.length) return null;
 
   return (
     <GlassCard>
       <Text style={shared.heading} accessibilityRole="header">ခန္ဓာကိုယ်အတွက် ဘာအကျိုးရှိလဲ</Text>
-      <Text testID="food-benefits-paragraph" style={shared.body}>{paragraph}</Text>
+      {paragraphs.map((paragraph, index) => (
+        <Text key={index} testID="food-benefits-paragraph" style={shared.body}>{paragraph}</Text>
+      ))}
       <Text style={shared.muted}>
         {verdict.source === 'photo' ? 'ဓာတ်ပုံအရ ခန့်မှန်းချက်' : 'ကုန်ပစ္စည်း အညွှန်းအရ · Open Food Facts'}
       </Text>
