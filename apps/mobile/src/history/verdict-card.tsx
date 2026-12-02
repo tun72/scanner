@@ -11,6 +11,7 @@ type Range = { min: number; max: number };
 const number = (value: number) => value.toLocaleString('my-MM', { maximumFractionDigits: 1 });
 const rangeText = ({ min, max }: Range, unit: string) => `${number(min)}${min === max ? '' : '–' + number(max)} ${unit}`;
 const reasonPriority = (reason: VerdictReason) => 2 * Number(reason.severity === 'avoid') + Number(reason.foodEvidence?.certainty === 'observed');
+const BENEFITS_TITLE = 'ခန္ဓာကိုယ်အတွက်ဘာအကျိုးပြုလဲ';
 
 const nutrientCopy: Record<NutrientId, { name: string; role: string }> = {
   calcium: { name: 'ကယ်လ်စီယမ်', role: 'အရိုးနဲ့ သွားတွေ ဖွဲ့စည်းဖို့ လိုအပ်တဲ့ သတ္တုဓာတ်ဖြစ်ပြီး ကြွက်သားတွေ ကျုံ့ဆန့်ရာမှာလည်း ပါဝင်ပါတယ်။' },
@@ -97,7 +98,7 @@ export function VerdictCard({ verdict: savedVerdict, photo, note, onBack }: {
   const info = () => setSheet('scan');
   const benefits = benefitsParagraphs(verdict);
   const benefitSource = verdict.source === 'photo' ? 'ဓာတ်ပုံအရ ခန့်မှန်းချက်' : 'ကုန်ပစ္စည်း အညွှန်းအရ · Open Food Facts';
-  const sheetTitle = sheet === 'benefits' ? 'အာဟာရအကျိုးကျေးဇူး အသေးစိတ်' : sheet === 'calories' ? 'ကယ်လိုရီ' : 'စားမယ်ဆိုရင်';
+  const sheetTitle = sheet === 'benefits' ? BENEFITS_TITLE : sheet === 'calories' ? 'ကယ်လိုရီ' : 'စားမယ်ဆိုရင်';
 
   return (
     <View style={{ width: '100%', maxWidth: 720, alignSelf: 'center' }}>
@@ -140,7 +141,7 @@ export function VerdictCard({ verdict: savedVerdict, photo, note, onBack }: {
         {benefits.length > 0 && (
           <GlassCard>
             <View style={styles.headingRow}>
-              <Text style={[shared.heading, styles.title]} accessibilityRole="header">ခန္ဓာကိုယ်အတွက် ဘာအကျိုးရှိလဲ</Text>
+              <Text style={[shared.heading, styles.title]} accessibilityRole="header">{BENEFITS_TITLE}</Text>
               <GlassIcon label="အာဟာရအကျိုးကျေးဇူး အသေးစိတ်" glyph="ⓘ" onPress={() => setSheet('benefits')} />
             </View>
             <Text testID="food-benefits-preview" style={shared.body} numberOfLines={3}>{benefits[0]}</Text>
@@ -178,13 +179,15 @@ export function VerdictCard({ verdict: savedVerdict, photo, note, onBack }: {
       <Modal visible={sheet !== null} animationType={motion ? 'fade' : 'none'} presentationStyle="pageSheet" onRequestClose={() => setSheet(null)}>
         <SafeAreaView style={styles.sheet}>
           <ScrollView contentContainerStyle={shared.screen}>
-            <Text style={shared.title} accessibilityRole="header">{sheetTitle}</Text>
+            <Text testID="verdict-detail-title" style={shared.title} accessibilityRole="header">{sheetTitle}</Text>
             {sheet === 'calories' && <Text style={shared.body}>{estimated ? `ဓာတ်ပုံထဲရှိ ပမာဏအတွက် ${energy} ခန့် ရှိသည်။` : `${energy} ${reported?.quantity ?? ''} · Open Food Facts`}</Text>}
             {sheet === 'benefits' && (
               <GlassCard>
                 <Text style={shared.heading} accessibilityRole="header">{verdict.foodName}</Text>
                 {benefits.map((paragraph, index) => (
-                  <Text key={index} testID="food-benefits-paragraph" style={shared.body}>{paragraph}</Text>
+                  <View key={index} style={index > 0 ? styles.benefitsParagraphDivider : undefined}>
+                    <Text testID="food-benefits-paragraph" style={shared.body}>{paragraph}</Text>
+                  </View>
                 ))}
                 <Text style={shared.muted}>{benefitSource}</Text>
               </GlassCard>
@@ -235,6 +238,7 @@ const styles = StyleSheet.create({
   energyText: { color: colors.primaryText, fontWeight: '700', fontSize: 13 },
   amount: { fontSize: 16, fontWeight: '700', color: colors.text },
   headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 5 },
+  benefitsParagraphDivider: { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   tag: { backgroundColor: '#F4E8D3', borderRadius: 13, color: '#513D1E', paddingHorizontal: 8, paddingVertical: 4, fontSize: 13 },
   source: { backgroundColor: '#DEECDA', color: colors.primary },

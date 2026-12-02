@@ -1,9 +1,9 @@
-import { BenefitsDetailsSchema, BenefitsSummarySchema, burmeseText, burmeseVerdict, nutrientHighlightsFor, PhotoDetailsSchema, VerdictResponseSchema, type AssessmentError, type ScanRequest, type VerdictResponse } from '@food-scanner/contracts';
+import { BenefitsSummarySchema, burmeseText, burmeseVerdict, nutrientHighlightsFor, PhotoDetailsSchema, VerdictResponseSchema, type AssessmentError, type ScanRequest, type VerdictResponse } from '@food-scanner/contracts';
 import { checkScanRequest } from './check-request.ts';
 import { aiUnavailable, productLookupUnavailable, productNotFound } from './errors.ts';
 import type { FoodJudge, JudgeFailure, JudgeResult, TokenUsage } from './food-judge.ts';
 import type { LookupFailure, ProductFacts, ProductLookup } from './product-lookup.ts';
-import { applyVerdictRules, labelForTarget, type Verdict } from './verdict.ts';
+import { applyVerdictRules, labelForTarget, type PhotoBenefitDraft, type Verdict } from './verdict.ts';
 
 /** Source notice, localized when formatting the verdict. */
 export const NOT_MEDICAL_ADVICE_NOTICE = "Food Scanner is a guide, not medical advice. If you're unsure, ask your doctor or dietitian.";
@@ -52,7 +52,7 @@ function toResponse(verdict: Verdict, source: VerdictResponse['source'], foodNam
 }
 
 function supportedPhotoBenefits(
-  paragraphs: readonly string[], verdict: VerdictResponse, isBurmese: boolean,
+  points: readonly (PhotoBenefitDraft | string)[], verdict: VerdictResponse, isBurmese: boolean,
 ): string[] {
   if (verdict.level === 'unsure' || verdict.details?.kind !== 'photo'
     || burmeseText(verdict.foodName) === burmeseText('Unknown food')) return [];
@@ -66,18 +66,26 @@ function supportedPhotoBenefits(
     .filter(name => name && !dish.includes(name) && !visibleNames.some(visible => visible.includes(name)));
   const knownDish = verdict.nutrientHighlights?.some(highlight => highlight.source === 'food-type');
   const previousSentences = new Set<string>();
+  const previousRoles = new Set<PhotoBenefitDraft['role']>();
   const accepted: string[] = [];
 
-  for (const text of paragraphs) {
-    if (isBurmese && !/[က-အ]/u.test(text)) continue;
+  for (const point of points) {
+    const evidence = typeof point === 'string' ? undefined : point;
+    const text = BenefitsSummarySchema.safeParse(evidence?.paragraph ?? point).data;
+    if (!text || (isBurmese && !/[က-အ]/u.test(text))) continue;
     const paragraph = normalize(text);
     const namesDish = paragraph.includes(dish);
     if ((!accepted.length && !namesDish) || uncertainNames.some(name => paragraph.includes(name))) continue;
-    if (!visibleNames.some(name => paragraph.includes(name)) && !(knownDish && namesDish)) continue;
+    if (evidence) {
+      const ingredient = normalize(evidence.ingredient);
+      const anchored = visibleNames.includes(ingredient) || (knownDish && ingredient === dish);
+      if (!anchored || !paragraph.includes(ingredient) || previousRoles.has(evidence.role)) continue;
+    } else if (!visibleNames.some(name => paragraph.includes(name)) && !(knownDish && namesDish)) continue;
     const sentences = paragraph.split(isBurmese ? /[။!?]+/u : /[.!?]+(?:\s+|$)/u)
       .map(sentence => sentence.trim()).filter(Boolean);
     if (new Set(sentences).size !== sentences.length || sentences.some(sentence => previousSentences.has(sentence))) continue;
     sentences.forEach(sentence => previousSentences.add(sentence));
+    if (evidence) previousRoles.add(evidence.role);
     accepted.push(text);
   }
   return accepted;
@@ -132,12 +140,11 @@ export function createAssessFood({ judge, products, now, requireFoodOnlyPhoto = 
     if (highlights.length) candidate.nutrientHighlights = highlights;
     const isBurmese = check.request.locale.split('-')[0] === 'my';
     if (scanKind === 'photo') {
-      const details = BenefitsDetailsSchema.safeParse(judged.draft.benefitsDetails).data;
-      const paragraphs = supportedPhotoBenefits(details ?? [], candidate, isBurmese);
+      const paragraphs = supportedPhotoBenefits(judged.draft.photoBenefits ?? [], candidate, isBurmese);
       if (paragraphs.length) {
         candidate.benefitsDetails = paragraphs;
       } else {
-        const summary = BenefitsSummarySchema.safeParse(judged.draft.benefitsSummary).data;
+        const summary = judged.draft.benefitsSummary;
         const [supported] = supportedPhotoBenefits(summary ? [summary] : [], candidate, isBurmese);
         if (supported) candidate.benefitsSummary = supported;
       }

@@ -5,6 +5,7 @@ import { VerdictCard } from '../../src/history/verdict-card.tsx';
 import { NOTICE, verdict } from '../helpers.ts';
 
 const badgeColour = () => StyleSheet.flatten(screen.getByTestId('verdict-badge').props.style).color;
+const benefitsTitle = 'ခန္ဓာကိုယ်အတွက်ဘာအကျိုးပြုလဲ';
 const benefitsDetailsLabel = 'အာဟာရအကျိုးကျေးဇူး အသေးစိတ်';
 const openBenefitsDetails = () => fireEvent.press(screen.getByRole('button', { name: benefitsDetailsLabel }));
 
@@ -16,7 +17,7 @@ describe('the verdict card', () => {
     ] })} />);
 
     expect(screen.getAllByRole('header').map(heading => heading.props.children)).toEqual([
-      'Spicy noodle soup', 'သတိပြုရန်', 'ခန္ဓာကိုယ်အတွက် ဘာအကျိုးရှိလဲ',
+      'Spicy noodle soup', 'သတိပြုရန်', benefitsTitle,
     ]);
     expect(screen.getAllByText('ဓာတ်ပုံအရ ခန့်မှန်းချက်')).toHaveLength(1);
     expect(screen.getByTestId('food-benefits-preview').props.children).toContain('ဒိန်ချဉ်');
@@ -46,7 +47,7 @@ describe('the verdict card', () => {
       verdict({ source: 'product', foodName: 'Noodles', details: { kind: 'product', product: { ingredients: ['Noodles'] } } }),
     ]) {
       await view.rerender(<VerdictCard verdict={saved} />);
-      expect(screen.queryByText('ခန္ဓာကိုယ်အတွက် ဘာအကျိုးရှိလဲ')).toBeNull();
+      expect(screen.queryByText(benefitsTitle)).toBeNull();
     }
   });
 
@@ -91,7 +92,7 @@ describe('the verdict card', () => {
     expect(screen.getByText('သတိပြုရန်')).toBeTruthy();
     expect(screen.queryByText('ကာဗိုဟိုက်ဒရိတ်', { exact: true })).toBeNull();
     await openBenefitsDetails();
-    expect(screen.getByRole('header', { name: benefitsDetailsLabel })).toBeTruthy();
+    expect(screen.getByTestId('verdict-detail-title').props.children).toBe(benefitsTitle);
     expect(screen.getAllByTestId('food-benefits-paragraph').map(item => item.props.children)).toEqual(benefitsDetails);
     await fireEvent.press(screen.getByRole('button', { name: 'ပြီးပါပြီ' }));
     expect(screen.queryByText(pork)).toBeNull();

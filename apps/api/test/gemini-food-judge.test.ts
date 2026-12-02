@@ -41,7 +41,7 @@ describe('Gemini food-only mode', () => {
     expect(fetcher).toHaveBeenCalledOnce();
   });
 
-  it('publishes distinct Burmese benefits paragraphs about the photographed dish in one request', async () => {
+  it('publishes distinct body roles for the photographed ingredients in one request', async () => {
     const jpeg = await sharp({ create: { width: 32, height: 24, channels: 3, background: 'white' } }).jpeg().toBuffer();
     const benefitsDetails = [
       'ပဲဟင်းထဲက ကုလားပဲမှာ ပရိုတင်း ပါပါတယ်။ အစာချေပြီး ရလာတဲ့ အမိုင်နိုအက်ဆစ်တွေကို ခန္ဓာကိုယ်က ကြွက်သားနဲ့ တစ်ရှူးတွေ ပြုပြင်ဖို့ သုံးပါတယ်။',
@@ -49,9 +49,17 @@ describe('Gemini food-only mode', () => {
       'ကုလားပဲမှာပါတဲ့ သံဓာတ်ကို ခန္ဓာကိုယ်က သွေးနီဥတွေမှာ အောက်ဆီဂျင် သယ်ပို့ပေးတဲ့ ဟီမိုဂလိုဘင် ဖွဲ့ဖို့ အသုံးပြုပါတယ်။',
       'ဆန်လုံးညိုထမင်းက ကာဗိုဟိုက်ဒရိတ် ပေးပါတယ်။ အစာချေပြီး ရလာတဲ့ ဂလူးကို့စ်ကို ခန္ဓာကိုယ်က စွမ်းအင်အဖြစ် သုံးပါတယ်။',
     ];
-    const repeated = benefitsDetails[1];
+    const [repair, digestion, oxygen, energy] = benefitsDetails;
+    const photoBenefits = [
+      { role: 'tissue-repair', ingredient: 'ကုလားပဲ', paragraph: repair },
+      { role: 'digestion', ingredient: 'ကုလားပဲ', paragraph: digestion },
+      { role: 'oxygen-transport', ingredient: 'ကုလားပဲ', paragraph: oxygen },
+      { role: 'energy', ingredient: 'ဆန်လုံးညိုထမင်း', paragraph: energy },
+      { role: 'energy', ingredient: 'ကုလားပဲ', paragraph: 'ကုလားပဲမှာပါတဲ့ ကာဗိုဟိုက်ဒရိတ်ကလည်း စွမ်းအင် ပေးပါတယ်။' },
+      { role: 'bones-teeth', ingredient: 'နို့', paragraph: 'နို့မှာပါတဲ့ ကယ်လ်စီယမ်ကို အရိုးတည်ဆောက်ဖို့ သုံးပါတယ်။' },
+    ];
     const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response('STOP', {
-      foodName: 'ပဲဟင်း', features: [], benefitsDetails: [...benefitsDetails, repeated],
+      foodName: 'ပဲဟင်း', features: [], photoBenefits,
       photoDetails: {
         portionGrams: null, calories: null, protein: null, fat: null, carbs: null,
         ingredients: [{ name: 'ကုလားပဲ', evidence: 'seen' }, { name: 'ဆန်လုံးညိုထမင်း', evidence: 'seen' }],
@@ -63,9 +71,9 @@ describe('Gemini food-only mode', () => {
     expect(result).toMatchObject({ kind: 'verdict', response: { foodName: 'ပဲဟင်း', benefitsDetails } });
     expect(fetcher).toHaveBeenCalledOnce();
     const body = String(fetcher.mock.calls[0]?.[1]?.body);
-    expect(JSON.parse(body).generationConfig.responseJsonSchema.properties.benefitsDetails).toMatchObject({ anyOf: [expect.objectContaining({ maxItems: 6 }), expect.objectContaining({ type: 'null' })] });
-    expect(JSON.parse(body).systemInstruction.parts[0].text).toContain('Include additional paragraphs beyond two');
-    expect(JSON.parse(body).systemInstruction.parts[0].text).toContain('Do not repeat a sentence');
+    expect(JSON.parse(body).generationConfig.responseJsonSchema.properties.photoBenefits).toMatchObject({ anyOf: [expect.objectContaining({ maxItems: 6 }), expect.objectContaining({ type: 'null' })] });
+    expect(JSON.parse(body).systemInstruction.parts[0].text).toContain('Use each role at most once');
+    expect(JSON.parse(body).systemInstruction.parts[0].text).toContain('two or three clear sentences');
     expect(JSON.parse(body).systemInstruction.parts[0].text).toContain('natural Burmese');
     expect(body).not.toContain('private notes');
   });
@@ -154,7 +162,7 @@ describe('Gemini food-only mode', () => {
     const body = String(fetcher.mock.calls[0]?.[1]?.body);
     expect(body).toContain('natural Burmese');
     expect(body).not.toContain('private test note');
-    expect(body).not.toContain('benefitsDetails');
+    expect(body).not.toContain('photoBenefits');
     expect(result.kind === 'verdict' && result.response.benefitsSummary).toBeUndefined();
   });
 

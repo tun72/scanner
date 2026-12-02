@@ -14,6 +14,16 @@ export interface Concern {
   foodEvidence?: NonNullable<VerdictReason['foodEvidence']>;
 }
 
+export const photoBenefitDraft = z.object({
+  role: z.enum([
+    'energy', 'tissue-repair', 'digestion', 'bones-teeth', 'muscles-nerves',
+    'oxygen-transport', 'immune-function', 'skin-connective-tissue', 'hydration', 'vitamin-absorption', 'other',
+  ]),
+  ingredient: z.string(),
+  paragraph: z.string(),
+});
+export type PhotoBenefitDraft = z.infer<typeof photoBenefitDraft>;
+
 /** What the AI reports about one food for one profile, before the verdict rules run. */
 export interface VerdictDraft {
   isFood: boolean;
@@ -24,7 +34,7 @@ export interface VerdictDraft {
   retakeHint: string | null;
   photoDetails?: PhotoDraft | null | undefined;
   benefitsSummary?: string | null | undefined;
-  benefitsDetails?: string[] | null | undefined;
+  photoBenefits?: PhotoBenefitDraft[] | null | undefined;
 }
 
 const draftRange = z.object({ min: z.number(), max: z.number() });

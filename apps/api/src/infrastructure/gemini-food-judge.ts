@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import { z } from 'zod';
 import type { FoodJudge, JudgeResult, TokenUsage } from '../assessment/food-judge.ts';
 import { buildProductText } from '../assessment/prompt.ts';
-import { photoDraft, type Concern, type VerdictDraft } from '../assessment/verdict.ts';
+import { photoBenefitDraft, photoDraft, type Concern, type VerdictDraft } from '../assessment/verdict.ts';
 import { DEFAULT_GEMINI_MODEL } from '../config.ts';
 
 const features = {
@@ -48,7 +48,7 @@ const foodFacts = z.object({
   photoDetails: photoDraft.nullable().optional(),
 });
 const photoFacts = foodFacts.extend({
-  benefitsDetails: z.array(z.string()).max(MAX_BENEFIT_PARAGRAPHS).nullable().optional().catch(null),
+  photoBenefits: z.array(photoBenefitDraft).max(MAX_BENEFIT_PARAGRAPHS).nullable().optional().catch(null),
 });
 type FoodFacts = z.infer<typeof photoFacts>;
 
@@ -80,9 +80,10 @@ const instruction = [
 ].join('\n\n');
 
 const photoBenefitsInstruction = [
-  `For benefitsDetails, give one plain-text paragraph per distinct, well-supported contribution of the pictured food, up to ${MAX_BENEFIT_PARAGRAPHS} paragraphs. Let the evidence determine the number. Include additional paragraphs beyond two when there are more meaningful contributions, especially for mixed dishes. Each array item should have one or two natural sentences. Start the first paragraph with the exact foodName.`,
-  'For a mixed dish, name the relevant clearly visible ingredient using its exact name from photoDetails in each paragraph. Explain which nutrient it typically supplies, how the body uses it, and what everyday function that supports. For a recognizable single food, explain distinct well-supported contributions of that food and name it in each paragraph. For a single food, include more than one contribution only when they are meaningfully different.',
-  'Choose the details for this specific food. Use only the recognized food or clearly visible ingredients. Do not repeat a sentence or restate a benefit across paragraphs. Omit headings, lists, trace or hidden ingredients, quantities, portion advice, weight or dieting language, and claims about preventing or treating illness. Return null for unclear images, non-food, or insufficient evidence.',
+  `For photoBenefits, give up to ${MAX_BENEFIT_PARAGRAPHS} distinct contributions, choosing the roles most relevant to the actual food. Include more than two when the visible evidence supports them. Use each role at most once. Energy from different ingredients is one role. Muscle building, maintenance, and tissue repair also count as one role.`,
+  'Each item has role, ingredient, and paragraph. For ingredient, copy the exact name of a clearly visible ingredient listed as seen in photoDetails. For a clear single food, you may use its exact foodName if there is no separate ingredient. Name that ingredient in the paragraph and start the first paragraph by naming the exact foodName. If several ingredients support the same role, cover them together in one paragraph.',
+  'Each paragraph should use two or three clear sentences when the evidence supports that detail. Name the nutrient and explain how the body uses it in an everyday function. Prioritize specifics of this food over general nutrition claims. Explain a useful mechanism in simple terms where relevant, such as starch digestion supplying glucose for everyday movement. Avoid a standard list of macros, repeated wording, and generic introductions or conclusions.',
+  'Use only recognized food and clearly visible ingredients that meaningfully contribute. Omit headings, lists, trace or hidden ingredients, quantities, portion advice, weight or dieting language, and claims about preventing or treating illness. Include fewer items when evidence is limited. Return null for unclear images, non-food, or insufficient evidence.',
 ].join(' ');
 
 function draftFor(facts: FoodFacts, profile: ScanProfile, isPhoto: boolean): VerdictDraft {
@@ -128,7 +129,7 @@ function draftFor(facts: FoodFacts, profile: ScanProfile, isPhoto: boolean): Ver
     concerns,
     tip: facts.suggestion ?? (isPhoto ? 'A photo can miss ingredients. Check the recipe or label if you are unsure.' : null),
     retakeHint: null,
-    ...(isPhoto ? { photoDetails: facts.photoDetails, benefitsDetails: facts.benefitsDetails } : {}),
+    ...(isPhoto ? { photoDetails: facts.photoDetails, photoBenefits: facts.photoBenefits } : {}),
   };
 }
 
