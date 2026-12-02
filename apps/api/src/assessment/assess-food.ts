@@ -78,7 +78,7 @@ function supportedPhotoBenefits(
   for (const point of ordered) {
     const evidence = typeof point === 'string' ? undefined : point;
     const text = BenefitsSummarySchema.safeParse(evidence?.paragraph ?? point).data;
-    if (!text || (isBurmese && (!/[က-အ]/u.test(text) || /\p{Script=Thai}/u.test(text)))) continue;
+    if (!text || (isBurmese && (!/[က-အ]/u.test(text) || /[\p{Script=Thai}\p{Script=Hangul}]/u.test(text)))) continue;
     const paragraph = normalize(text);
     const namesDish = paragraph.includes(dish);
     if (uncertainNames.some(name => paragraph.includes(name))) continue;

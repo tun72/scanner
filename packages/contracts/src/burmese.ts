@@ -54,9 +54,9 @@ for (const [source, label] of Object.entries(features)) {
 }
 export const burmeseText = (text: string) => copy.get(text) ?? text;
 
-// Gemini may render salmon with a Thai transliteration, including a Burmese initial.
+// Normalize salmon names from photo results when Gemini mixes writing systems.
 export const burmesePhotoFoodText = (text: string): string =>
-  text.replace(/(?:ปลา)?(?:แซลมอน|ซาลมอน|[ဆซ]ลมอน)(?:ငါး)?/gu, 'ဆော်လမွန်ငါး');
+  text.replace(/(?:(?:ปลา)?(?:แซลมอน|ซาลมอน|[ဆซ]ลมอน)|(?:ဆော်လ|ဆာလ|살|샐)몬|サーモン)(?:ငါး)?/gu, 'ဆော်လမွန်ငါး');
 
 export function burmeseVerdict(verdict: VerdictResponse): VerdictResponse {
   const photoDetails = verdict.details?.kind === 'photo' ? verdict.details : undefined;

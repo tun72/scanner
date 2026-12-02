@@ -203,7 +203,7 @@ export function createGeminiFoodJudge({
   async function judge(food: FoodInput, profile: ScanProfile, locale: string): Promise<JudgeResult> {
     const isPhoto = 'inlineData' in food;
     const languageInstruction = locale.split('-')[0] === 'my'
-      ? 'Write all user-facing text, including every ingredient name and benefit paragraph, in natural Burmese (Myanmar Unicode). Keep all enum codes unchanged.'
+      ? 'Write all user-facing text, including every ingredient name and benefit paragraph, in natural Burmese (Myanmar Unicode). Use မြန်မာစာ throughout, without Thai or Korean characters. When identified, write salmon as ဆော်လမွန်ငါး and banana as ငှက်ပျောသီး consistently. Keep all enum codes unchanged.'
       : '';
     // Google receives food data and the same general checklist for every scan.
     const body = JSON.stringify({

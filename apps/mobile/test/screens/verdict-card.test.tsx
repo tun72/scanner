@@ -75,14 +75,14 @@ describe('the verdict card', () => {
     expect(paragraph).toContain('ဂလူးကို့စ်');
   });
 
-  it('shows three distinct main-food benefits even when saved AI details are incomplete', async () => {
+  it.each(['ဆลมอน', 'ဆော်လ몬ငါး'])('shows distinct main-food benefits with incomplete AI details and the name %s', async salmonName => {
     const banana = verdict({
       foodName: 'ငှက်ပျောသီး',
       benefitsDetails: ['ငှက်ပျောသီးတွင်ပါဝင်သော ကာဘိုဟိုက်เดรตသည် စွမ်းအင်ပေးပါတယ်။'],
       details: { kind: 'photo', confidence: 'high', photo: { ingredients: [{ name: 'banana', evidence: 'seen' }] } },
     });
     const salmon = verdict({
-      foodName: 'ဆลมอนကင်နှင့် ဟင်းသီးဟင်းရွက်',
+      foodName: `${salmonName}ကင်နှင့် ဟင်းသီးဟင်းရွက်`,
       benefitsDetails: [
         'ဆော်လမွန်ငါး၏ ပရိုတင်းက ကြွက်သားတည်ဆောက်ဖို့ အထောက်အကူပြုပါသည်။',
         'ဟင်းနုနွယ်တွင် ပါဝင်သော အမျှင်ဓာတ်သည် အစာခြေစနစ်ကို အထောက်အကူပြုပါသည်။',
@@ -91,7 +91,7 @@ describe('the verdict card', () => {
       details: { kind: 'photo', confidence: 'high', photo: { ingredients: [
         { name: 'ဟင်းနုနွယ်', evidence: 'seen' },
         { name: 'သခွားသီး', evidence: 'seen', nutrients: ['potassium'] },
-        { name: 'ဆลมอน', evidence: 'seen' },
+        { name: salmonName, evidence: 'seen' },
       ] } },
     });
     const view = await render(<VerdictCard verdict={banana} />);
