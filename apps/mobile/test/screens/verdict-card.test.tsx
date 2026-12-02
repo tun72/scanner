@@ -75,13 +75,19 @@ describe('the verdict card', () => {
     expect(paragraph).toContain('ဂလူးကို့စ်');
   });
 
-  it('prioritizes the recognized main food with distinct fallback details for banana and salmon', async () => {
+  it('shows three distinct main-food benefits even when saved AI details are incomplete', async () => {
     const banana = verdict({
       foodName: 'ငှက်ပျောသီး',
+      benefitsDetails: ['ငှက်ပျောသီးတွင်ပါဝင်သော ကာဘိုဟိုက်เดรตသည် စွမ်းအင်ပေးပါတယ်။'],
       details: { kind: 'photo', confidence: 'high', photo: { ingredients: [{ name: 'banana', evidence: 'seen' }] } },
     });
     const salmon = verdict({
       foodName: 'ဆော်လမုန်ငါးကင်နှင့် ဟင်းသီးဟင်းရွက်',
+      benefitsDetails: [
+        'ဆော်လမွန်ငါး၏ ပရိုတင်းက ကြွက်သားတည်ဆောက်ဖို့ အထောက်အကူပြုပါသည်။',
+        'ဟင်းနုနွယ်တွင် ပါဝင်သော အမျှင်ဓာတ်သည် အစာခြေစနစ်ကို အထောက်အကူပြုပါသည်။',
+        'သခွားသီးတွင် ပါဝင်သော ပိုတက်စီယမ်သည် ကြွက်သားများ အလုပ်လုပ်ရန် ကူညီပါသည်။',
+      ],
       details: { kind: 'photo', confidence: 'high', photo: { ingredients: [
         { name: 'ဟင်းနုနွယ်', evidence: 'seen' },
         { name: 'သခွားသီး', evidence: 'seen', nutrients: ['potassium'] },
@@ -93,14 +99,19 @@ describe('the verdict card', () => {
     const bananaLines = screen.getAllByTestId('food-benefits-paragraph').map(item => String(item.props.children));
     expect(bananaLines[0]).toContain('ငှက်ပျောသီးက ပိုတက်စီယမ်');
     expect(bananaLines).toHaveLength(3);
-    expect(bananaLines.join(' ')).not.toContain('banana');
+    expect(bananaLines.every(line => line.startsWith('ငှက်ပျောသီး'))).toBe(true);
+    expect(bananaLines.join(' ')).not.toMatch(/\p{Script=Thai}/u);
 
     await view.rerender(<VerdictCard verdict={salmon} />);
     const salmonLines = screen.getAllByTestId('food-benefits-paragraph').map(item => String(item.props.children));
     expect(salmonLines[0]).toContain('ဆော်လမွန်ငါးမှာ EPA နဲ့ DHA');
     expect(salmonLines[1]).toContain('ဆော်လမွန်ငါးရဲ့ ပရိုတင်း');
-    expect(salmonLines.join(' ')).not.toContain('ပိုတက်စီယမ်');
-    expect(salmonLines.some(line => bananaLines.includes(line))).toBe(false);
+    expect(salmonLines[2]).toContain('ဗီတာမင် B12');
+    expect(salmonLines).toHaveLength(3);
+    expect(salmonLines.every(line => line.startsWith('ဆော်လမွန်ငါး'))).toBe(true);
+    const bananaSentences = bananaLines.flatMap(line => line.split('။').filter(Boolean).map(sentence => sentence.trim()));
+    const salmonSentences = salmonLines.flatMap(line => line.split('။').filter(Boolean).map(sentence => sentence.trim()));
+    expect(salmonSentences.some(sentence => bananaSentences.includes(sentence))).toBe(false);
   });
 
   it('opens and closes all detail paragraphs for the scanned food and preserves a previously saved summary', async () => {

@@ -87,6 +87,7 @@ describe('judging a photo', () => {
     ['visible and possible ingredients together', { benefitsSummary: 'ပဲဟင်းထဲက ကုလားပဲက အမျှင်ဓာတ်ပေးပါတယ်။ နွားနို့က ကယ်လ်စီယမ် ပေးပါတယ်။' }],
     ['repeated sentence', { benefitsSummary: 'ပဲဟင်းထဲက ကုလားပဲက ပရိုတင်း ပေးပါတယ်။ ပဲဟင်းထဲက ကုလားပဲက ပရိုတင်း ပေးပါတယ်။' }],
     ['other language', { benefitsSummary: 'Chickpeas give the body protein.' }],
+    ['mixed Burmese and Thai script', { benefitsSummary: 'ပဲဟင်းထဲက ကုလားပဲက ကာဘိုဟိုက်เดรต ပေးပါတယ်။' }],
     ['empty summary', { benefitsSummary: '   ' }],
     ['overlong summary', { benefitsSummary: 'ကုလားပဲ'.repeat(200) }],
     ['multiple paragraphs', { benefitsSummary: 'ကုလားပဲက ပရိုတင်း ပေးပါတယ်။\n\n အမျှင်လည်း ပါပါတယ်။' }],
