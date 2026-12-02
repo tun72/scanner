@@ -1,7 +1,8 @@
-import { burmeseText } from './burmese.ts';
+import { burmesePhotoFoodText, burmeseText } from './burmese.ts';
 import { MAX_NUTRIENT_HIGHLIGHTS, NUTRIENT_IDS, type NutrientHighlight, type NutrientId, type VerdictResponse } from './verdict-response.ts';
 
-const normalize = (name: string) => name.normalize('NFC').replace(/[\u200b\u2060]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+const normalize = (name: string) => burmesePhotoFoodText(name.normalize('NFC')).replace(/[\u200b\u2060]/g, '')
+  .trim().toLowerCase().replace(/\s+/g, ' ');
 
 const aliasesByKey = {
   banana: ['banana', 'bananas', 'ripe banana', 'ငှက်ပျောသီး', 'ငှက်ပျောသီးမှည့်', 'ငှက်ပျောသီးများ'],

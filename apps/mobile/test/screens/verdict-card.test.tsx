@@ -82,7 +82,7 @@ describe('the verdict card', () => {
       details: { kind: 'photo', confidence: 'high', photo: { ingredients: [{ name: 'banana', evidence: 'seen' }] } },
     });
     const salmon = verdict({
-      foodName: 'ဆော်လမုန်ငါးကင်နှင့် ဟင်းသီးဟင်းရွက်',
+      foodName: 'ဆลมอนကင်နှင့် ဟင်းသီးဟင်းရွက်',
       benefitsDetails: [
         'ဆော်လမွန်ငါး၏ ပရိုတင်းက ကြွက်သားတည်ဆောက်ဖို့ အထောက်အကူပြုပါသည်။',
         'ဟင်းနုနွယ်တွင် ပါဝင်သော အမျှင်ဓာတ်သည် အစာခြေစနစ်ကို အထောက်အကူပြုပါသည်။',
@@ -91,7 +91,7 @@ describe('the verdict card', () => {
       details: { kind: 'photo', confidence: 'high', photo: { ingredients: [
         { name: 'ဟင်းနုနွယ်', evidence: 'seen' },
         { name: 'သခွားသီး', evidence: 'seen', nutrients: ['potassium'] },
-        { name: 'salmon', evidence: 'seen' },
+        { name: 'ဆลมอน', evidence: 'seen' },
       ] } },
     });
     const view = await render(<VerdictCard verdict={banana} />);
@@ -104,6 +104,7 @@ describe('the verdict card', () => {
 
     await view.rerender(<VerdictCard verdict={salmon} />);
     const salmonLines = screen.getAllByTestId('food-benefits-paragraph').map(item => String(item.props.children));
+    expect(screen.getAllByText('ဆော်လမွန်ငါးကင်နှင့် ဟင်းသီးဟင်းရွက်')).toHaveLength(2);
     expect(salmonLines[0]).toContain('ဆော်လမွန်ငါးမှာ EPA နဲ့ DHA');
     expect(salmonLines[1]).toContain('ဆော်လမွန်ငါးရဲ့ ပရိုတင်း');
     expect(salmonLines[2]).toContain('ဗီတာမင် B12');

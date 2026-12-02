@@ -54,10 +54,19 @@ for (const [source, label] of Object.entries(features)) {
 }
 export const burmeseText = (text: string) => copy.get(text) ?? text;
 
+// Gemini may render salmon with a Thai transliteration, including a Burmese initial.
+export const burmesePhotoFoodText = (text: string): string =>
+  text.replace(/(?:ปลา)?(?:แซลมอน|ซาลมอน|[ဆซ]ลมอน)(?:ငါး)?/gu, 'ဆော်လမွန်ငါး');
+
 export function burmeseVerdict(verdict: VerdictResponse): VerdictResponse {
+  const photoDetails = verdict.details?.kind === 'photo' ? verdict.details : undefined;
+  const photo = photoDetails?.photo;
   return {
     ...verdict,
-    foodName: burmeseText(verdict.foodName),
+    foodName: burmeseText(verdict.source === 'photo' ? burmesePhotoFoodText(verdict.foodName) : verdict.foodName),
+    ...(photoDetails && photo?.ingredients && { details: { ...photoDetails, photo: {
+      ...photo, ingredients: photo.ingredients.map(ingredient => ({ ...ingredient, name: burmesePhotoFoodText(ingredient.name) })),
+    } } }),
     flaggedIngredients: verdict.flaggedIngredients.map(burmeseText),
     reasons: verdict.reasons.map(reason => ({ ...reason, condition: burmeseText(reason.condition), explanation: burmeseText(reason.explanation) })),
     notice: burmeseText(verdict.notice),
