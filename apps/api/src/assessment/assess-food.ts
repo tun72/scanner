@@ -1,4 +1,4 @@
-import { BenefitsSummarySchema, burmeseText, burmeseVerdict, nutrientHighlightsFor, PhotoDetailsSchema, VerdictResponseSchema, type AssessmentError, type ScanRequest, type VerdictResponse } from '@food-scanner/contracts';
+import { BenefitsSummarySchema, burmeseText, burmeseVerdict, nutrientHighlightsFor, photoIngredientKey, photoIngredientMentioned, PhotoDetailsSchema, primaryPhotoIngredient, VerdictResponseSchema, type AssessmentError, type ScanRequest, type VerdictResponse } from '@food-scanner/contracts';
 import { checkScanRequest } from './check-request.ts';
 import { aiUnavailable, productLookupUnavailable, productNotFound } from './errors.ts';
 import type { FoodJudge, JudgeFailure, JudgeResult, TokenUsage } from './food-judge.ts';
@@ -61,7 +61,9 @@ function supportedPhotoBenefits(
   const dish = normalize(verdict.foodName);
   if (!dish) return [];
   const ingredients = verdict.details.photo?.ingredients ?? [];
-  const visibleNames = ingredients.filter(item => item.evidence === 'seen').map(item => normalize(item.name)).filter(Boolean);
+  const visibleNames = ingredients.filter(item => item.evidence === 'seen').map(item => photoIngredientKey(item.name)).filter(Boolean);
+  const main = primaryPhotoIngredient(verdict);
+  const mainKey = main && photoIngredientKey(main);
   const uncertainNames = ingredients.filter(item => item.evidence === 'possible').map(item => normalize(item.name))
     .filter(name => name && !dish.includes(name) && !visibleNames.some(visible => visible.includes(name)));
   const knownDish = verdict.nutrientHighlights?.some(highlight => highlight.source === 'food-type');
@@ -69,18 +71,24 @@ function supportedPhotoBenefits(
   const previousRoles = new Set<PhotoBenefitDraft['role']>();
   const accepted: string[] = [];
 
-  for (const point of points) {
+  // A secondary ingredient must never become the first benefit when the main food is known.
+  const isMainPoint = (point: PhotoBenefitDraft | string) => typeof point !== 'string' && photoIngredientKey(point.ingredient) === mainKey;
+  const ordered = mainKey ? [...points].sort((a, b) => Number(isMainPoint(b)) - Number(isMainPoint(a))) : points;
+
+  for (const point of ordered) {
     const evidence = typeof point === 'string' ? undefined : point;
     const text = BenefitsSummarySchema.safeParse(evidence?.paragraph ?? point).data;
     if (!text || (isBurmese && !/[က-အ]/u.test(text))) continue;
     const paragraph = normalize(text);
     const namesDish = paragraph.includes(dish);
-    if ((!accepted.length && !namesDish) || uncertainNames.some(name => paragraph.includes(name))) continue;
+    if (uncertainNames.some(name => paragraph.includes(name))) continue;
     if (evidence) {
-      const ingredient = normalize(evidence.ingredient);
-      const anchored = visibleNames.includes(ingredient) || (knownDish && ingredient === dish);
-      if (!anchored || !paragraph.includes(ingredient) || previousRoles.has(evidence.role)) continue;
-    } else if (!visibleNames.some(name => paragraph.includes(name)) && !(knownDish && namesDish)) continue;
+      const ingredient = photoIngredientKey(evidence.ingredient);
+      const anchored = visibleNames.includes(ingredient) || (!visibleNames.length && ingredient === mainKey)
+        || (knownDish && ingredient === photoIngredientKey(dish));
+      if (!anchored || !photoIngredientMentioned(paragraph, ingredient) || previousRoles.has(evidence.role)) continue;
+      if (!accepted.length && (mainKey ? ingredient !== mainKey : !namesDish)) continue;
+    } else if (!namesDish || (!visibleNames.some(name => photoIngredientMentioned(paragraph, name)) && !knownDish)) continue;
     const sentences = paragraph.split(isBurmese ? /[။!?]+/u : /[.!?]+(?:\s+|$)/u)
       .map(sentence => sentence.trim()).filter(Boolean);
     if (new Set(sentences).size !== sentences.length || sentences.some(sentence => previousSentences.has(sentence))) continue;

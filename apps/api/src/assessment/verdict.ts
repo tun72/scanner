@@ -17,7 +17,7 @@ export interface Concern {
 export const photoBenefitDraft = z.object({
   role: z.enum([
     'energy', 'tissue-repair', 'digestion', 'bones-teeth', 'muscles-nerves',
-    'oxygen-transport', 'immune-function', 'skin-connective-tissue', 'hydration', 'vitamin-absorption', 'other',
+    'oxygen-transport', 'immune-function', 'skin-connective-tissue', 'hydration', 'vitamin-absorption', 'cell-membranes', 'other',
   ]),
   ingredient: z.string(),
   paragraph: z.string(),

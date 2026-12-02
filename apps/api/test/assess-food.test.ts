@@ -103,6 +103,26 @@ describe('judging a photo', () => {
     expect(result.kind === 'verdict' && result.response.benefitsSummary).toBeUndefined();
   });
 
+  it('leads with the named main food and rejects a garnish-only generated result', async () => {
+    const foodName = 'ဆော်လမွန်ငါးကင်နှင့် ဟင်းသီးဟင်းရွက်';
+    const primary = { role: 'tissue-repair' as const, ingredient: 'salmon',
+      paragraph: 'ဆော်လမွန်ငါးထဲက ပရိုတင်းကို ခန္ဓာကိုယ်က တစ်ရှူးတွေ ပြုပြင်ဖို့ သုံးပါတယ်။' };
+    const side = { role: 'digestion' as const, ingredient: 'ဟင်းနုနွယ်',
+      paragraph: 'ဟင်းနုနွယ်ထဲက အမျှင်ဓာတ်က ဝမ်းမှန်ဖို့ ကူညီပါတယ်။' };
+    const photoDetails = photoWith([seen('ဟင်းနုနွယ်'), seen('သခွားသီး'), seen('ဆော်လမုန်ငါး')]);
+    const initial = { foodName, photoDetails };
+    const body = photoScan({ locale: 'my-MM' });
+
+    expect(await assessWith(judgeReturning({ ...initial, photoBenefits: [side, primary] }))(body)).toMatchObject({
+      kind: 'verdict', response: { benefitsDetails: [primary.paragraph, side.paragraph] },
+    });
+    const result = await assessWith(judgeReturning({ ...initial, photoBenefits: [side] }))(body);
+    expect(result.kind === 'verdict' && result.response.benefitsDetails).toBeUndefined();
+    expect(result.kind === 'verdict' && result.response.nutrientHighlights?.[0]).toEqual({
+      source: 'photo', ingredient: 'ဆော်လမုန်ငါး', nutrient: 'protein',
+    });
+  });
+
   it('TC7 keeps at most three unique nutrients with minerals first', async () => {
     const judge = judgeReturning({ photoDetails: photoWith([
       seen('Egg'), seen('Orange'), seen('Bananas'), seen('အာလူး'), seen('chickpeas'), seen('nonsense'), seen('Yogurt'),

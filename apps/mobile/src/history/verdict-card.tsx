@@ -1,4 +1,4 @@
-import { burmeseText, burmeseVerdict, nutrientHighlightsFor, type NutrientId, type VerdictReason, type VerdictResponse } from '@food-scanner/contracts';
+import { burmeseText, burmeseVerdict, nutrientHighlightsFor, photoIngredientKey, primaryPhotoIngredient, type NutrientId, type VerdictReason, type VerdictResponse } from '@food-scanner/contracts';
 import { useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -24,13 +24,34 @@ const nutrientCopy: Record<NutrientId, { name: string; role: string }> = {
   fat: { name: 'အဆီ', role: 'ဗီတာမင်အချို့ကို ခန္ဓာကိုယ်က စုပ်ယူနိုင်ဖို့ ကူညီပေးပါတယ်။' },
 };
 
-function fallbackBenefitsParagraphs(verdict: VerdictResponse): string[] {
-  const highlights = nutrientHighlightsFor(verdict);
-  // Ingredient and recognized-food evidence are more useful here than a generic macro estimate.
-  const selected = highlights.filter(highlight => highlight.source !== 'photo-estimate')
-    .sort((a, b) => Number(b.source === 'photo') - Number(a.source === 'photo'));
+const mainFoodCopy = new Map<string, { paragraphs: string[]; skipNutrients: NutrientId[] }>([
+  ['salmon', {
+    paragraphs: [
+      'ဆော်လမွန်ငါးမှာ EPA နဲ့ DHA လို့ခေါ်တဲ့ အိုမီဂါ-၃ အဆီဓာတ်တွေ ပါဝင်ပါတယ်။ ခန္ဓာကိုယ်က ဒီအဆီဓာတ်တွေကို ဆဲလ်တစ်ခုချင်းစီကို ဝန်းရံထားတဲ့ ဆဲလ်အမြှေးပါး ဖွဲ့စည်းရာမှာ အသုံးပြုပါတယ်။',
+      'ဆော်လမွန်ငါးရဲ့ ပရိုတင်းကို အစာချေလိုက်တဲ့အခါ အမိုင်နိုအက်ဆစ်တွေ ရလာပါတယ်။ ခန္ဓာကိုယ်က အဲဒီအမိုင်နိုအက်ဆစ်တွေကို ကြွက်သားနဲ့ တခြားတစ်ရှူးတွေ ထိန်းသိမ်းပြုပြင်ဖို့ အသုံးပြုပါတယ်။',
+    ],
+    // A generic potassium note from vegetable garnishes would distract from this main dish.
+    skipNutrients: ['protein', 'fat', 'potassium'],
+  }],
+  ['banana', {
+    paragraphs: [
+      'ငှက်ပျောသီးက ပိုတက်စီယမ် ရရှိစေပါတယ်။ ဒီသတ္တုဓာတ်က အာရုံကြောကနေ ကြွက်သားဆီ အချက်ပြမှု ပို့ရာမှာ ပါဝင်ပြီး လမ်းလျှောက်တာလို နေ့စဉ်လှုပ်ရှားမှုတွေအတွက် ကြွက်သားတွေ ကျုံ့နိုင်ဖို့ ကူညီပေးပါတယ်။',
+      'ငှက်ပျောသီးမှာပါတဲ့ အမျှင်ဓာတ်က အစာချေပြီးတဲ့ အစာအကြွင်းအကျန်တွေ အူလမ်းကြောင်းထဲ ရွေ့လျားဖို့ ကူညီပြီး ဝမ်းမှန်ဖို့ အထောက်အကူပြုပါတယ်။',
+      'ငှက်ပျောသီးထဲက ကာဗိုဟိုက်ဒရိတ်ကို အစာချေပြီး ရလာတဲ့ ဂလူးကို့စ်ကို ကိုယ်ခန္ဓာဆဲလ်တွေက စွမ်းအင်အဖြစ် အသုံးပြုနိုင်ပါတယ်။',
+    ],
+    skipNutrients: ['potassium', 'fiber', 'carbs'],
+  }],
+]);
 
-  return selected.map((highlight, index) => {
+function fallbackBenefitsParagraphs(verdict: VerdictResponse): string[] {
+  const primary = primaryPhotoIngredient(verdict);
+  const primaryKey = primary && photoIngredientKey(primary);
+  const mainCopy = primaryKey ? mainFoodCopy.get(primaryKey) : undefined;
+  // Skip generic estimates and overlapping or low-priority benefits.
+  const selected = nutrientHighlightsFor(verdict).filter(highlight =>
+    highlight.source !== 'photo-estimate' && !mainCopy?.skipNutrients.includes(highlight.nutrient),
+  );
+  const remaining = selected.map((highlight, index) => {
     const { name, role } = nutrientCopy[highlight.nutrient];
     const first = selected[0];
     const sameIngredient = index > 0 && first?.source === 'photo' && highlight.source === 'photo'
@@ -44,6 +65,7 @@ function fallbackBenefitsParagraphs(verdict: VerdictResponse): string[] {
     }
     return `${context}${name}က${index === 0 ? '' : 'လည်း'} ${role}`;
   });
+  return mainCopy ? [...mainCopy.paragraphs, ...remaining] : remaining;
 }
 
 function benefitsParagraphs(verdict: VerdictResponse): string[] {

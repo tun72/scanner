@@ -35,6 +35,7 @@ describe('Gemini food-only mode', () => {
       foodName: 'ငှက်ပျောသီး', details: { confidence: 'high', photo: { ingredients: photoDetails.ingredients } },
       nutrientHighlights: [
         { nutrient: 'potassium', source: 'photo', ingredient: 'ငှက်ပျောသီး' },
+        { nutrient: 'fiber', source: 'photo', ingredient: 'ငှက်ပျောသီး' },
         { nutrient: 'protein', source: 'photo', ingredient: 'အမဲသားကင် အတုံးသေး' },
       ],
     } });
@@ -55,7 +56,7 @@ describe('Gemini food-only mode', () => {
       { role: 'digestion', ingredient: 'ကုလားပဲ', paragraph: digestion },
       { role: 'oxygen-transport', ingredient: 'ကုလားပဲ', paragraph: oxygen },
       { role: 'energy', ingredient: 'ဆန်လုံးညိုထမင်း', paragraph: energy },
-      { role: 'energy', ingredient: 'ကုလားပဲ', paragraph: 'ကုလားပဲမှာပါတဲ့ ကာဗိုဟိုက်ဒရိတ်ကလည်း စွမ်းအင် ပေးပါတယ်။' },
+      { role: 'energy', ingredient: 'ဆန်လုံးညိုထမင်း', paragraph: 'ဆန်လုံးညိုထမင်းမှာပါတဲ့ ကာဗိုဟိုက်ဒရိတ်ကလည်း စွမ်းအင် ပေးပါတယ်။' },
       { role: 'bones-teeth', ingredient: 'နို့', paragraph: 'နို့မှာပါတဲ့ ကယ်လ်စီယမ်ကို အရိုးတည်ဆောက်ဖို့ သုံးပါတယ်။' },
     ];
     const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response('STOP', {

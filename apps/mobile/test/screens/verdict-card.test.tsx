@@ -75,6 +75,34 @@ describe('the verdict card', () => {
     expect(paragraph).toContain('ဂလူးကို့စ်');
   });
 
+  it('prioritizes the recognized main food with distinct fallback details for banana and salmon', async () => {
+    const banana = verdict({
+      foodName: 'ငှက်ပျောသီး',
+      details: { kind: 'photo', confidence: 'high', photo: { ingredients: [{ name: 'banana', evidence: 'seen' }] } },
+    });
+    const salmon = verdict({
+      foodName: 'ဆော်လမုန်ငါးကင်နှင့် ဟင်းသီးဟင်းရွက်',
+      details: { kind: 'photo', confidence: 'high', photo: { ingredients: [
+        { name: 'ဟင်းနုနွယ်', evidence: 'seen' },
+        { name: 'သခွားသီး', evidence: 'seen', nutrients: ['potassium'] },
+        { name: 'salmon', evidence: 'seen' },
+      ] } },
+    });
+    const view = await render(<VerdictCard verdict={banana} />);
+    await openBenefitsDetails();
+    const bananaLines = screen.getAllByTestId('food-benefits-paragraph').map(item => String(item.props.children));
+    expect(bananaLines[0]).toContain('ငှက်ပျောသီးက ပိုတက်စီယမ်');
+    expect(bananaLines).toHaveLength(3);
+    expect(bananaLines.join(' ')).not.toContain('banana');
+
+    await view.rerender(<VerdictCard verdict={salmon} />);
+    const salmonLines = screen.getAllByTestId('food-benefits-paragraph').map(item => String(item.props.children));
+    expect(salmonLines[0]).toContain('ဆော်လမွန်ငါးမှာ EPA နဲ့ DHA');
+    expect(salmonLines[1]).toContain('ဆော်လမွန်ငါးရဲ့ ပရိုတင်း');
+    expect(salmonLines.join(' ')).not.toContain('ပိုတက်စီယမ်');
+    expect(salmonLines.some(line => bananaLines.includes(line))).toBe(false);
+  });
+
   it('opens and closes all detail paragraphs for the scanned food and preserves a previously saved summary', async () => {
     const ramen = 'ရာမင်ထဲက ဂျုံခေါက်ဆွဲမှာ ကာဗိုဟိုက်ဒရိတ် ပါပါတယ်။ ကြွက်သားတွေက အစာချေပြီး ရလာတဲ့ ဂလူးကို့စ်ကို စွမ်းအင်အဖြစ် သုံးပါတယ်။';
     const pork = 'ဝက်သားပြားရဲ့ ပရိုတင်းကို အစာချေပြီး ရလာတဲ့ အမိုင်နိုအက်ဆစ်တွေကို ခန္ဓာကိုယ်က တစ်ရှူးတွေ ပြုပြင်ဖို့ သုံးပါတယ်။';
